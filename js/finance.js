@@ -19,7 +19,7 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); wind
 const money = (n, currency=data.baseCurrency) => new Intl.NumberFormat(undefined,{style:'currency',currency,maximumFractionDigits:2}).format(Number(n)||0);
 const field = (label, input) => h('label',{class:'field'},h('span',{class:'field__label'},label),input);
 const input = (type='text', extra={}) => h('input',{class:'input',type,...extra});
-const select = (options, value) => h('select',{class:'input'},...options.map(([v,l])=>h('option',{value:v,selected:v===value},l)));
+const select = (options, value, name) => h('select',{class:'input',name},...options.map(([v,l])=>h('option',{value:v,selected:v===value},l)));
 const heading = (title, iconName) => CardHeader({title,icon:iconName,tone:'primary'});
 const panel = (...children) => Card({variant:'elevated'},...children);
 const empty = (text) => h('p',{class:'t-muted'},text);
@@ -33,14 +33,14 @@ function currencyOptions() { return CURRENCIES.map(c=>[c,c]); }
 function saveToast(message) { if(save()) showToast(message); }
 
 export function TransactionsScreen() {
-  const type=select([['expense','Expense'],['income','Income']], 'expense');
-  const amount=input('number',{min:'0.01',step:'0.01',required:true,placeholder:'0.00'});
-  const currency=select(currencyOptions(),data.baseCurrency);
-  const rate=input('number',{min:'0.000001',step:'any',value:'1',required:true});
-  const category=select(categoryOptions(),'Food');
-  const date=input('date',{value:today(),required:true});
-  const note=input('text',{maxlength:'100',placeholder:'What was it for?'});
-  const kid=select([['','Personal / family'],...data.kids.map(k=>[k.id,k.name])],'');
+  const type=select([['expense','Expense'],['income','Income']], 'expense', 'type');
+  const amount=input('number',{name:'amount',min:'0.01',step:'0.01',required:true,placeholder:'0.00'});
+  const currency=select(currencyOptions(),data.baseCurrency,'currency');
+  const rate=input('number',{name:'rate',min:'0.000001',step:'any',value:'1',required:true});
+  const category=select(categoryOptions(),'Food','category');
+  const date=input('date',{name:'date',value:today(),required:true});
+  const note=input('text',{name:'note',maxlength:'100',placeholder:'What was it for?'});
+  const kid=select([['','Personal / family'],...data.kids.map(k=>[k.id,k.name])],'','kid');
   const form=formSubmit(h('form',{class:'stack'},field('Type',type),field('Amount',amount),field('Currency',currency),field(`Exchange rate (1 ${currency.value} = base currency)`,rate),field('Category',category),field('Date',date),field('Note',note),field('Pocket-money profile (optional)',kid),formButton('Save transaction')),fd=>{
     const n=Number(fd.get('amount')), fx=Number(fd.get('rate'));
     if(!(n>0)||!(fx>0)) return showToast('Enter a valid amount and exchange rate.',{tone:'error'});
@@ -65,9 +65,9 @@ export function BudgetsScreen() {
   const currencyPanel=panel(heading('Currency settings','wallet'),field('Reporting currency',baseCurrency),h('p',{class:'t-small t-muted'},'Amounts in different currencies are converted using the exchange rate entered with each transaction. To avoid silently changing historical values, reporting currency can only be changed before recording financial data.'));
   baseCurrency.disabled=Boolean(data.transactions.length||data.budgets.length||data.goals.length);
   baseCurrency.addEventListener('change',()=>{data.baseCurrency=baseCurrency.value;saveToast('Reporting currency updated');});
-  const name=input('text',{required:true,placeholder:'e.g. Groceries'});
-  const limit=input('number',{min:'0.01',step:'0.01',required:true,placeholder:'Monthly limit'});
-  const cat=select(categoryOptions(),'Food');
+  const name=input('text',{name:'name',required:true,placeholder:'e.g. Groceries'});
+  const limit=input('number',{name:'limit',min:'0.01',step:'0.01',required:true,placeholder:'Monthly limit'});
+  const cat=select(categoryOptions(),'Food','category');
   const budgetForm=formSubmit(h('form',{class:'stack'},field('Budget name',name),field('Category',cat),field(`Monthly limit (${data.baseCurrency})`,limit),formButton('Create budget')),fd=>{
     const n=Number(fd.get('limit')); if(!(n>0)) return showToast('Enter a positive budget.',{tone:'error'});
     data.budgets.push({id:id(),name:fd.get('name').trim(),category:fd.get('category'),limit:n}); saveToast('Budget created'); name.value='';limit.value='';paint();
@@ -81,9 +81,9 @@ export function BudgetsScreen() {
     }));
     if(!data.budgets.length) budgets.append(empty('No budgets yet. Set category limits to keep spending on track.'));
   }
-  const goalName=input('text',{required:true,placeholder:'e.g. New laptop'});
-  const target=input('number',{min:'0.01',step:'0.01',required:true,placeholder:'Target amount'});
-  const initial=input('number',{min:'0',step:'0.01',value:'0'});
+  const goalName=input('text',{name:'name',required:true,placeholder:'e.g. New laptop'});
+  const target=input('number',{name:'target',min:'0.01',step:'0.01',required:true,placeholder:'Target amount'});
+  const initial=input('number',{name:'saved',min:'0',step:'0.01',value:'0'});
   const goalForm=formSubmit(h('form',{class:'stack'},field('Goal name',goalName),field(`Target (${data.baseCurrency})`,target),field('Already saved',initial),formButton('Create savings goal')),fd=>{
     const t=Number(fd.get('target')),s=Number(fd.get('saved'));if(!(t>0)||s<0)return showToast('Check the goal amounts.',{tone:'error'});
     data.goals.push({id:id(),name:fd.get('name').trim(),target:t,saved:s,createdAt:today()});saveToast('Savings goal created');goalName.value='';target.value='';paintGoals();

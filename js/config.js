@@ -26,7 +26,10 @@ export const FEATURES = Object.freeze({
 });
 
 export const ROUTES = Object.freeze([
-  { id: 'home', label: 'Home', icon: 'home', title: 'Spendly', subtitle: 'Your money, at a glance' }
+  { id: 'home', label: 'Home', icon: 'home', title: 'Spendly', subtitle: 'Your money, at a glance' },
+  { id: 'savings', label: 'Savings', icon: 'sparkle', title: 'Savings', subtitle: 'Little steps add up' },
+  { id: 'history', label: 'History', icon: 'receipt', title: 'History', subtitle: 'Your money, in motion' },
+  { id: 'settings', label: 'Settings', icon: 'settings', title: 'Settings', subtitle: 'Make Spendly yours' }
 ]);
 
 export const WELCOME_ROUTE = 'welcome';

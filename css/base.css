@@ -1,0 +1,70 @@
+/* Reset, typography scale and accessibility helpers */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  font-family: var(--font-body);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--c-on-surface);
+  background: var(--c-backdrop);
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior-y: none;
+}
+
+h1, h2, h3, h4, p { margin: 0; }
+ul, ol { margin: 0; padding: 0; list-style: none; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: inherit; }
+svg { display: block; }
+
+/* Typography scale */
+.t-display  { font-family: var(--font-display); font-size: var(--fs-display);  line-height: var(--lh-tight); font-weight: 800; letter-spacing: -0.02em; }
+.t-headline { font-family: var(--font-display); font-size: var(--fs-headline); line-height: var(--lh-tight); font-weight: 750; letter-spacing: -0.01em; }
+.t-title    { font-family: var(--font-display); font-size: var(--fs-title);    line-height: var(--lh-snug);  font-weight: 700; }
+.t-body     { font-size: var(--fs-body); }
+.t-small    { font-size: var(--fs-small); }
+.t-label    { font-size: var(--fs-label); font-weight: 650; letter-spacing: 0.02em; }
+.t-muted    { color: var(--c-on-surface-variant); }
+
+/* Accessibility */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+:focus-visible {
+  outline: 3px solid var(--c-primary);
+  outline-offset: 3px;
+  border-radius: var(--radius-xs);
+}
+[tabindex="-1"]:focus { outline: none; }
+
+[hidden] { display: none !important; }
+
+/* Smooth theme switching (class is added briefly by theme.js) */
+.theme-transition, .theme-transition *, .theme-transition *::before, .theme-transition *::after {
+  transition: background-color var(--dur-3) var(--ease-standard),
+              color var(--dur-3) var(--ease-standard),
+              border-color var(--dur-3) var(--ease-standard),
+              box-shadow var(--dur-3) var(--ease-standard) !important;
+}
+
+/* Respect reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

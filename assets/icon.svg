@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Spendly">
+  <rect width="512" height="512" rx="128" fill="#5846d9"/>
+  <path d="M256 96c88 0 160 52 160 128 0 52-34 88-80 108-18 8-24 16-24 36v8h-112v-14c0-34 14-54 44-70 20-10 30-22 30-40 0-22-20-38-52-38-34 0-58 18-66 48l-64-18C100 130 168 96 256 96z" fill="#e5dfff"/>
+  <circle cx="256" cy="420" r="34" fill="#ffdad2"/>
+</svg>

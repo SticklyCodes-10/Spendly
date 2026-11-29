@@ -1,5 +1,5 @@
 // Application entry point: wires storage, state, theme, router and the shell together.
-import { APP, ROUTES, FEATURES } from './config.js';
+import { APP, ROUTES, FEATURES, WELCOME_ROUTE } from './config.js';
 import { appStore } from './core/appState.js';
 import { initTheme, getResolvedTheme, THEME_CHANGE_EVENT } from './core/theme.js';
 import { startRouter } from './core/router.js';
@@ -114,7 +114,7 @@ async function init() {
     syncBanners(appStore.getState());
 
     startRouter({
-      routes: ROUTES.map((route) => route.id),
+      routes: [...ROUTES.map((route) => route.id), WELCOME_ROUTE],
       fallback: 'home',
       onRoute: renderRoute
     });

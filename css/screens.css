@@ -177,3 +177,17 @@ select.input { appearance:auto; }
 @media(prefers-reduced-motion:reduce) {
   .transaction-fab,.transaction-fab__plus,.transaction-scrim,.transaction-sheet,.transaction-type { transition:none; }
 }
+
+
+/* Home screen expressive accents */
+.home-intro { position:relative; }
+.home-intro::after {
+  content:"✳"; position:absolute; right:.35rem; top:.2rem; display:grid; place-items:center;
+  width:3.25rem; height:3.25rem; border-radius:38% 62% 52% 48% / 48% 40% 60% 52%;
+  color:var(--c-on-tertiary-container); background:var(--c-tertiary-container);
+  font-size:1.65rem; transform:rotate(12deg); animation:blob-morph 8s ease-in-out infinite alternate;
+}
+.overview-card { border-radius:2.5rem 2.5rem 1.1rem 2.5rem; }
+.money-metric:nth-child(2) { border-radius:1.35rem .65rem 1.35rem 1.35rem; }
+.savings-goal-form .btn { min-height:3.5rem; }
+@media(prefers-reduced-motion:reduce) { .home-intro::after { animation:none; } }

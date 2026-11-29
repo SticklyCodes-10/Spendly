@@ -1,5 +1,5 @@
 // Application entry point: wires storage, state, theme, router and the shell together.
-import { APP, ROUTES, FEATURES, WELCOME_ROUTE, DEFAULT_ROUTE } from './config.js';
+import { APP, ROUTES, FEATURES } from './config.js';
 import { appStore } from './core/appState.js';
 import { initTheme, getResolvedTheme, THEME_CHANGE_EVENT } from './core/theme.js';
 import { startRouter } from './core/router.js';
@@ -11,18 +11,9 @@ import { BottomNav } from './ui/bottomNav.js';
 import { IconButton } from './ui/components.js';
 import { icon } from './ui/icons.js';
 import { showToast } from './ui/feedback.js';
-import { HomeScreen, TransactionsScreen, BudgetsScreen, InsightsScreen } from './finance.js';
-import { SettingsScreen } from './screens/settings.js';
-import { WelcomeScreen } from './screens/welcome.js';
+import { HomeScreen } from './finance.js';
 
-const SCREENS = {
-  home: HomeScreen,
-  transactions: TransactionsScreen,
-  budgets: BudgetsScreen,
-  insights: InsightsScreen,
-  settings: SettingsScreen,
-  [WELCOME_ROUTE]: WelcomeScreen
-};
+const SCREENS = { home: HomeScreen };
 
 const shell = { root: null, header: null, banners: null, main: null, nav: null, current: null, currentId: null };
 
@@ -31,6 +22,7 @@ function buildShell(container) {
   shell.banners = h('div', { class: 'shell__banners' });
   shell.main = h('main', { class: 'shell__main', id: 'main', tabindex: '-1' });
   shell.nav = BottomNav({ routes: ROUTES });
+  shell.nav.hidden = true;
   shell.root = h('div', { class: 'shell' }, shell.header, shell.banners, shell.main, shell.nav);
   container.replaceChildren(shell.root);
 }
@@ -64,26 +56,18 @@ function renderBanners(state) {
   shell.banners.replaceChildren(...banners);
 }
 
-function renderRoute(routeId) {
+function renderRoute() {
   shell.current?.destroy?.();
-
-  const isWelcome = routeId === WELCOME_ROUTE;
-  shell.root.classList.toggle('shell--bare', isWelcome);
-  shell.nav.hidden = isWelcome;
-  shell.nav.setActive(isWelcome ? null : routeId);
-
-  const element = SCREENS[routeId]();
+  const element = HomeScreen();
   shell.main.replaceChildren(element);
   shell.current = element;
-
   const isFirst = shell.currentId === null;
-  shell.currentId = routeId;
-  renderHeader(isWelcome ? null : routeId);
-
-  const route = ROUTES.find((r) => r.id === routeId);
-  document.title = route ? `${route.title === APP.name ? '' : `${route.title} · `}${APP.name}` : APP.name;
+  shell.currentId = 'home';
+  renderHeader('home');
+  const route = ROUTES[0];
+  document.title = `${route.title} · ${APP.name}`;
   window.scrollTo(0, 0);
-  if (!isFirst && !isWelcome) shell.main.focus({ preventScroll: true });
+  if (!isFirst) shell.main.focus({ preventScroll: true });
 }
 
 function registerServiceWorker() {
@@ -111,7 +95,7 @@ async function init() {
 
     window.addEventListener('online', () => appStore.setState({ online: true }));
     window.addEventListener('offline', () => appStore.setState({ online: false }));
-    window.addEventListener(THEME_CHANGE_EVENT, () => shell.currentId && renderHeader(shell.currentId === WELCOME_ROUTE ? null : shell.currentId));
+    window.addEventListener(THEME_CHANGE_EVENT, () => shell.currentId && renderHeader('home'));
 
     let lastBannerKey = '';
     const syncBanners = (state) => {
@@ -124,14 +108,8 @@ async function init() {
     syncBanners(appStore.getState());
 
     startRouter({
-      routes: [...ROUTES.map((r) => r.id), WELCOME_ROUTE],
-      fallback: DEFAULT_ROUTE,
-      guard: (id) => {
-        const { onboarded } = appStore.getState().preferences;
-        if (!onboarded && id !== WELCOME_ROUTE) return WELCOME_ROUTE;
-        if (onboarded && id === WELCOME_ROUTE) return DEFAULT_ROUTE;
-        return null;
-      },
+      routes: ['home'],
+      fallback: 'home',
       onRoute: renderRoute
     });
 

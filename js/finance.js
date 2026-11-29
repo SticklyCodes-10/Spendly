@@ -73,9 +73,14 @@ export function BudgetsScreen() {
   const name=input('text',{name:'name',required:true,placeholder:'e.g. Groceries'});
   const limit=input('number',{name:'limit',min:'0.01',step:'0.01',required:true,placeholder:'Monthly limit'});
   const cat=select(categoryOptions(),'Food','category');
-  const budgetForm=formSubmit(h('form',{class:'stack'},field('Budget name',name),field('Category',cat),field(`Monthly limit (${data.baseCurrency})`,limit),formButton('Create budget')),fd=>{
-    const n=Number(fd.get('limit')); if(!(n>0)) return showToast('Enter a positive budget.',{tone:'error'});
-    data.budgets.push({id:id(),name:fd.get('name').trim(),category:fd.get('category'),limit:n}); saveToast('Budget created'); name.value='';limit.value='';paint();
+  const budgetForm=h('form',{class:'stack'});
+  budgetForm.append(field('Budget name',name),field('Category',cat),field(`Monthly limit (${data.baseCurrency})`,limit),formButton('Create budget'));
+  budgetForm.addEventListener('submit',e=>{
+    e.preventDefault();
+    const n=Number(limit.value), budgetName=String(name.value||'').trim();
+    if(!Number.isFinite(n)||n<=0) return showToast('Enter a positive budget.',{tone:'error'});
+    if(!budgetName) return showToast('Enter a budget name.',{tone:'error'});
+    data.budgets.push({id:id(),name:budgetName,category:cat.value,limit:n}); saveToast('Budget created'); name.value='';limit.value='';paint();
   });
   const budgets=h('div',{class:'stack'});
   function paint(){
@@ -89,9 +94,14 @@ export function BudgetsScreen() {
   const goalName=input('text',{name:'name',required:true,placeholder:'e.g. New laptop'});
   const target=input('number',{name:'target',min:'0.01',step:'0.01',required:true,placeholder:'Target amount'});
   const initial=input('number',{name:'saved',min:'0',step:'0.01',value:'0'});
-  const goalForm=formSubmit(h('form',{class:'stack'},field('Goal name',goalName),field(`Target (${data.baseCurrency})`,target),field('Already saved',initial),formButton('Create savings goal')),fd=>{
-    const t=Number(fd.get('target')),s=Number(fd.get('saved'));if(!(t>0)||s<0)return showToast('Check the goal amounts.',{tone:'error'});
-    data.goals.push({id:id(),name:fd.get('name').trim(),target:t,saved:s,createdAt:today()});saveToast('Savings goal created');goalName.value='';target.value='';paintGoals();
+  const goalForm=h('form',{class:'stack'});
+  goalForm.append(field('Goal name',goalName),field(`Target (${data.baseCurrency})`,target),field('Already saved',initial),formButton('Create savings goal'));
+  goalForm.addEventListener('submit',e=>{
+    e.preventDefault();
+    const t=Number(target.value),s=Number(initial.value),goalTitle=String(goalName.value||'').trim();
+    if(!Number.isFinite(t)||t<=0||!Number.isFinite(s)||s<0)return showToast('Check the goal amounts.',{tone:'error'});
+    if(!goalTitle)return showToast('Enter a goal name.',{tone:'error'});
+    data.goals.push({id:id(),name:goalTitle,target:t,saved:s,createdAt:today()});saveToast('Savings goal created');goalName.value='';target.value='';initial.value='0';paintGoals();
   });
   const goals=h('div',{class:'stack'});
   function paintGoals(){goals.replaceChildren(...data.goals.map(g=>{
@@ -106,9 +116,14 @@ export function BudgetsScreen() {
 function PocketMoneyPanel(){
   const name=input('text',{name:'name',required:true,placeholder:'Child profile name'});
   const allowance=input('number',{name:'allowance',min:'0.01',step:'0.01',required:true,placeholder:'Weekly allowance'});
-  const profileForm=formSubmit(h('form',{class:'stack'},field('Child name',name),field(`Weekly allowance (${data.baseCurrency})`,allowance),formButton('Add child profile')),fd=>{
-    const a=Number(fd.get('allowance'));if(!(a>0))return showToast('Enter a valid allowance.',{tone:'error'});
-    data.kids.push({id:id(),name:fd.get('name').trim(),allowance:a});saveToast('Pocket-money profile added');name.value='';paint();
+  const profileForm=h('form',{class:'stack'});
+  profileForm.append(field('Child name',name),field(`Weekly allowance (${data.baseCurrency})`,allowance),formButton('Add child profile'));
+  profileForm.addEventListener('submit',e=>{
+    e.preventDefault();
+    const a=Number(allowance.value),childName=String(name.value||'').trim();
+    if(!Number.isFinite(a)||a<=0)return showToast('Enter a valid allowance.',{tone:'error'});
+    if(!childName)return showToast('Enter a child name.',{tone:'error'});
+    data.kids.push({id:id(),name:childName,allowance:a});saveToast('Pocket-money profile added');name.value='';allowance.value='';paint();
   });
   const list=h('div',{class:'stack'});
   function paint(){

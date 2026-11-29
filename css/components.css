@@ -197,7 +197,6 @@
   50%  { border-radius: 42% 58% 38% 62% / 58% 42% 60% 40%; }
   100% { border-radius: 55% 45% 62% 38% / 40% 55% 45% 60%; }
 }
-@keyframes shimmer { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
 @keyframes toast-in { from { opacity: 0; transform: translateY(16px) scale(0.92); } to { opacity: 1; transform: none; } }
 @keyframes toast-out { to { opacity: 0; transform: translateY(8px) scale(0.95); } }
 @keyframes dialog-in { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: none; } }

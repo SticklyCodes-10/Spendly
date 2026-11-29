@@ -13,8 +13,9 @@ import { icon } from './ui/icons.js';
 import { showToast } from './ui/feedback.js';
 import { HomeScreen, SavingsScreen, HistoryScreen } from './finance.js';
 import { SettingsScreen } from './screens/settings.js';
+import { WelcomeScreen } from './screens/welcome.js';
 
-const SCREENS = { home: HomeScreen, savings: SavingsScreen, history: HistoryScreen, settings: SettingsScreen };
+const SCREENS = { home: HomeScreen, savings: SavingsScreen, history: HistoryScreen, settings: SettingsScreen, welcome: WelcomeScreen };
 
 const shell = { root: null, header: null, banners: null, main: null, nav: null, current: null, currentId: null };
 
@@ -29,7 +30,7 @@ function buildShell(container) {
 }
 
 function renderHeader(routeId) {
-  const route = ROUTES.find((r) => r.id === routeId);
+  const route = ROUTES.find((r) => r.id === routeId) || (routeId === 'welcome' ? { title: 'Welcome', subtitle: 'A fresh start with Spendly' } : null);
   if (!route) {
     shell.header.replaceChildren();
     return;
@@ -67,7 +68,7 @@ function renderRoute() {
   shell.currentId = routeId;
   shell.nav.setActive(routeId);
   renderHeader(routeId);
-  const route = ROUTES.find((r) => r.id === routeId) || ROUTES[0];
+  const route = ROUTES.find((r) => r.id === routeId) || (routeId === 'welcome' ? { title: 'Welcome' } : ROUTES[0]);
   document.title = `${route.title} · ${APP.name}`;
   window.scrollTo(0, 0);
   if (!isFirst) shell.main.focus({ preventScroll: true });
@@ -98,7 +99,9 @@ async function init() {
 
     window.addEventListener('online', () => appStore.setState({ online: true }));
     window.addEventListener('offline', () => appStore.setState({ online: false }));
-    window.addEventListener(THEME_CHANGE_EVENT, () => shell.currentId && renderHeader('home'));
+    window.addEventListener(THEME_CHANGE_EVENT, () => {
+      if (shell.currentId) renderHeader(shell.currentId);
+    });
 
     let lastBannerKey = '';
     const syncBanners = (state) => {

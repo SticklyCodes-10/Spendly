@@ -11,10 +11,7 @@ import { BottomNav } from './ui/bottomNav.js';
 import { IconButton } from './ui/components.js';
 import { icon } from './ui/icons.js';
 import { showToast } from './ui/feedback.js';
-import { HomeScreen } from './screens/home.js';
-import { TransactionsScreen } from './screens/transactions.js';
-import { BudgetsScreen } from './screens/budgets.js';
-import { InsightsScreen } from './screens/insights.js';
+import { HomeScreen, TransactionsScreen, BudgetsScreen, InsightsScreen } from './finance.js';
 import { SettingsScreen } from './screens/settings.js';
 import { WelcomeScreen } from './screens/welcome.js';
 

@@ -57,18 +57,37 @@ export function SavingsScreen() {
   const income=rows.filter(t=>t.type==='income').reduce((s,t)=>s+baseValue(t),0);
   const expense=rows.filter(t=>t.type==='expense').reduce((s,t)=>s+baseValue(t),0);
   const saved=income-expense;
+  const goalName=input('text',{required:true,maxlength:'60',placeholder:'e.g. A little getaway'});
+  const target=input('number',{min:'0.01',step:'any',required:true,placeholder:'Target amount'});
+  const initial=input('number',{min:'0',step:'any',value:'0'});
+  const goalForm=h('form',{class:'stack savings-goal-form'});
+  goalForm.append(field('What are you saving for?',goalName),field(`Your target (${data.baseCurrency})`,target),field('Already saved',initial),Button({label:'Create savings goal',type:'submit',block:true}));
   const goals=h('div',{class:'stack'});
-  if(data.goals.length){
-    goals.append(...data.goals.map(g=>{
+  function paintGoals(){
+    goals.replaceChildren(...data.goals.map(g=>{
       const pct=Math.max(0,Math.min(100,g.saved/g.target*100));
-      return panel(h('div',{class:'row row--between'},h('strong',{},g.name),Chip({label:`${Math.round(pct)}% there`,tone:'secondary'})),line('Saved so far',money(g.saved)),line('Target',money(g.target)),h('div',{class:'progress'},h('span',{style:`width:${pct}%`})));
+      const contribution=input('number',{min:'0.01',step:'any',placeholder:'Add to your goal'});
+      const contributionForm=h('form',{class:'row',onSubmit:e=>{e.preventDefault();const n=Number(contribution.value);if(!Number.isFinite(n)||n<=0)return showToast('Enter a positive contribution.',{tone:'error'});g.saved+=n;saveToast('Savings progress updated');paintGoals();}});
+      contributionForm.append(contribution,Button({label:'Add',variant:'tonal',type:'submit'}));
+      return panel(h('div',{class:'row row--between'},h('strong',{},g.name),Chip({label:`${Math.round(pct)}% there`,tone:'secondary'})),line('Saved so far',money(g.saved)),line('Target',money(g.target)),h('div',{class:'progress'},h('span',{style:`width:${pct}%`})),contributionForm,Button({label:'Remove goal',variant:'danger',onClick:async()=>{if(await confirmDialog({title:'Remove savings goal?',body:'Your saved transaction history will not be changed.',confirmLabel:'Remove',danger:true})){data.goals=data.goals.filter(x=>x.id!==g.id);saveToast('Goal removed');paintGoals();}}}));
     }));
-  } else goals.append(empty('Your savings goals will live here. You can create a goal from the savings planner soon.'));
+    if(!data.goals.length)goals.append(empty('Start with something small. Give your next goal a name and a target.'));
+  }
+  goalForm.addEventListener('submit',e=>{
+    e.preventDefault();
+    const t=Number(target.value),s=Number(initial.value),name=String(goalName.value||'').trim();
+    if(!name||!Number.isFinite(t)||t<=0||!Number.isFinite(s)||s<0)return showToast('Check the goal name and amounts.',{tone:'error'});
+    data.goals.push({id:id(),name,target:t,saved:s,createdAt:today()});
+    if(!save())return;
+    showToast('Savings goal created');goalName.value='';target.value='';initial.value='0';paintGoals();
+  });
+  paintGoals();
   const orb=h('div',{class:'savings-orbit','aria-hidden':'true'},h('span',{class:'savings-orbit__core'},'✦'),h('i',{}),h('b',{}));
   return h('div',{class:'screen savings-screen'},
     h('section',{class:'page-intro'},h('p',{class:'home-eyebrow'},'GROW AT YOUR OWN PACE'),h('h2',{class:'home-title'},'Small steps.\nBig possibilities.'),h('p',{class:'t-muted'},'Your progress is worth celebrating.')),
     h('section',{class:'savings-hero'},orb,h('p',{class:'savings-hero__eyebrow'},'NET SAVED THIS MONTH'),h('p',{class:'savings-hero__amount'},money(saved)),h('div',{class:'savings-hero__stats'},h('div',{},h('small',{},'INCOME'),h('strong',{},money(income))),h('div',{},h('small',{},'SPENT'),h('strong',{},money(expense))))),
-    panel(heading('Your goals','sparkle'),goals));
+    panel(heading('Create a goal','sparkle'),goalForm),
+    panel(heading('Your goals','wallet'),goals));
 }
 
 export function BudgetsScreen() {

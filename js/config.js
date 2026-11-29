@@ -26,11 +26,7 @@ export const FEATURES = Object.freeze({
 });
 
 export const ROUTES = Object.freeze([
-  { id: 'home', label: 'Home', icon: 'home', title: 'Spendly', subtitle: APP.tagline },
-  { id: 'transactions', label: 'Activity', icon: 'receipt', title: 'Transactions', subtitle: 'Everything you earn and spend' },
-  { id: 'budgets', label: 'Budgets', icon: 'pie', title: 'Budgets', subtitle: 'Plan ahead, stay in control' },
-  { id: 'insights', label: 'Insights', icon: 'bars', title: 'Insights', subtitle: 'See where your money goes' },
-  { id: 'settings', label: 'Settings', icon: 'settings', title: 'Settings', subtitle: 'Make Spendly yours' }
+  { id: 'home', label: 'Home', icon: 'home', title: 'Spendly', subtitle: 'Your money, at a glance' }
 ]);
 
 export const WELCOME_ROUTE = 'welcome';

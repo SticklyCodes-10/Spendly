@@ -165,12 +165,22 @@ export function InsightsScreen(){
 }
 
 export function HomeScreen(){
-  const rows=currentMonthRows(),income=rows.filter(t=>t.type==='income').reduce((s,t)=>s+baseValue(t),0),expense=rows.filter(t=>t.type==='expense').reduce((s,t)=>s+baseValue(t),0);
-  const recent=data.transactions.slice(0,3);
-  return h('div',{class:'screen'},h('div',{class:'greeting'},h('p',{class:'greeting__hello t-small'},'Your money, in one place'),h('h2',{class:'t-headline'},'Here’s your money at a glance')),
-    Card({tone:'primary',className:'hero'},h('p',{class:'t-label'},'Net this month'),h('p',{class:'hero__amount'},money(income-expense)),Chip({label:data.baseCurrency+' · stored on this device',tone:'onCard'})),
-    h('div',{class:'grid-2'},Card({tone:'secondary'},h('p',{class:'stat__label'},'Income'),h('p',{class:'stat__value'},money(income))),Card({tone:'tertiary'},h('p',{class:'stat__label'},'Spending'),h('p',{class:'stat__value'},money(expense)))),
-    panel(heading('Savings goals','sparkle'),...data.goals.slice(0,3).map(g=>h('div',{},h('div',{class:'row row--between'},h('strong',{},g.name),h('span',{},Math.round(g.saved/g.target*100)+'%')),h('div',{class:'progress'},h('span',{style:`width:${Math.min(100,g.saved/g.target*100)}%`})))),data.goals.length?null:empty('Create a savings goal in Budgets.')),
-    panel(heading('Recent activity','receipt'),...recent.map(t=>line(t.note||t.category,`${t.type==='income'?'+':'−'}${money(t.amount,t.currency)}`)),recent.length?null:empty('Your latest transactions will show here.'))
+  const rows=currentMonthRows();
+  const income=rows.filter(t=>t.type==='income').reduce((sum,t)=>sum+baseValue(t),0);
+  const expense=rows.filter(t=>t.type==='expense').reduce((sum,t)=>sum+baseValue(t),0);
+  const savings=income-expense;
+  const monthLabel=new Intl.DateTimeFormat(undefined,{month:'long',year:'numeric'}).format(new Date());
+  const metric=(label,value,glyph,tone)=>h('div',{class:`money-metric money-metric--${tone}`},
+    h('span',{class:'money-metric__icon','aria-hidden':'true'},h('span',{class:'money-metric__glyph'},glyph)),
+    h('div',{class:'money-metric__copy'},h('p',{class:'money-metric__label'},label),h('p',{class:'money-metric__value'},money(value)))
+  );
+  return h('div',{class:'screen home-screen'},
+    h('section',{class:'home-intro'},h('p',{class:'home-eyebrow'},'YOUR MONEY, IN ONE PLACE'),h('h2',{class:'home-title'},'A clearer view\nof your money.'),h('p',{class:'home-period'},monthLabel)),
+    h('section',{class:'overview-card','aria-label':'Monthly savings, income and expenses'},
+      h('div',{class:'overview-card__top'},h('div',{},h('p',{class:'overview-card__eyebrow'},'SAVINGS THIS MONTH'),h('p',{class:'overview-card__savings'},money(savings))),h('span',{class:'overview-card__badge'},'NET SAVINGS')),
+      h('div',{class:'overview-card__divider'}),
+      h('div',{class:'overview-card__metrics'},metric('Income',income,'↙','income'),metric('Expenses',expense,'↗','expense'))
+    ),
+    h('p',{class:'home-footnote'},'Savings are calculated as income minus expenses for this month. Your financial data stays on this device.')
   );
 }

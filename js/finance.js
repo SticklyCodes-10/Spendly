@@ -1,0 +1,148 @@
+// Spendly finance features. Offline-first: financial records stay in this browser's local storage.
+import { h } from './utils/dom.js';
+import { Card, CardHeader, Button, Chip } from './ui/components.js';
+import { showToast, confirmDialog } from './ui/feedback.js';
+
+const KEY = 'spendly.finance.v1';
+const CURRENCIES = ['USD','EUR','GBP','LKR','INR','AUD','CAD','SGD','AED','JPY','NZD','CHF'];
+const CATEGORIES = ['Food','Transport','Housing','Bills','Shopping','Health','Education','Entertainment','Salary','Freelance','Gifts','Savings','Other'];
+const today = () => new Date().toISOString().slice(0,10);
+const monthKey = (d=today()) => d.slice(0,7);
+const id = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+const blank = () => ({ transactions: [], budgets: [], goals: [], kids: [], baseCurrency: 'LKR', pocketEnabled: false });
+function read() {
+  try { return { ...blank(), ...JSON.parse(localStorage.getItem(KEY) || '{}') }; }
+  catch { return blank(); }
+}
+let data = read();
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); window.dispatchEvent(new Event('spendly:finance')); return true; } catch { showToast('Could not save on this device. Check storage space.', {tone:'error'}); return false; } };
+const money = (n, currency=data.baseCurrency) => new Intl.NumberFormat(undefined,{style:'currency',currency,maximumFractionDigits:2}).format(Number(n)||0);
+const field = (label, input) => h('label',{class:'field'},h('span',{class:'field__label'},label),input);
+const input = (type='text', extra={}) => h('input',{class:'input',type,...extra});
+const select = (options, value) => h('select',{class:'input'},...options.map(([v,l])=>h('option',{value:v,selected:v===value},l)));
+const heading = (title, iconName) => CardHeader({title,icon:iconName,tone:'primary'});
+const panel = (...children) => Card({variant:'elevated'},...children);
+const empty = (text) => h('p',{class:'t-muted'},text);
+const line = (label,value) => h('div',{class:'list-row'},h('span',{class:'list-row__label'},label),h('strong',{class:'list-row__value'},value));
+const formButton = (label) => Button({label,type:'submit',block:true});
+function formSubmit(form, callback) { form.addEventListener('submit', async e=>{e.preventDefault(); await callback(new FormData(form));}); return form; }
+function currentMonthRows() { return data.transactions.filter(t=>t.date.startsWith(monthKey())); }
+function baseValue(t) { return Number(t.baseAmount ?? t.amount * (t.rate||1)); }
+function categoryOptions() { return CATEGORIES.map(c=>[c,c]); }
+function currencyOptions() { return CURRENCIES.map(c=>[c,c]); }
+function saveToast(message) { if(save()) showToast(message); }
+
+export function TransactionsScreen() {
+  const type=select([['expense','Expense'],['income','Income']], 'expense');
+  const amount=input('number',{min:'0.01',step:'0.01',required:true,placeholder:'0.00'});
+  const currency=select(currencyOptions(),data.baseCurrency);
+  const rate=input('number',{min:'0.000001',step:'any',value:'1',required:true});
+  const category=select(categoryOptions(),'Food');
+  const date=input('date',{value:today(),required:true});
+  const note=input('text',{maxlength:'100',placeholder:'What was it for?'});
+  const kid=select([['','Personal / family'],...data.kids.map(k=>[k.id,k.name])],'');
+  const form=formSubmit(h('form',{class:'stack'},field('Type',type),field('Amount',amount),field('Currency',currency),field(`Exchange rate (1 ${currency.value} = base currency)`,rate),field('Category',category),field('Date',date),field('Note',note),field('Pocket-money profile (optional)',kid),formButton('Save transaction')),fd=>{
+    const n=Number(fd.get('amount')), fx=Number(fd.get('rate'));
+    if(!(n>0)||!(fx>0)) return showToast('Enter a valid amount and exchange rate.',{tone:'error'});
+    data.transactions.unshift({id:id(),type:fd.get('type'),amount:n,currency:fd.get('currency'),rate:fx,baseAmount:n*fx,category:fd.get('category'),date:fd.get('date'),note:String(fd.get('note')||'').trim(),kidId:fd.get('kid'),createdAt:Date.now()});
+    saveToast('Transaction saved'); amount.value=''; note.value=''; renderList();
+  });
+  currency.addEventListener('change',()=>{rate.value=currency.value===data.baseCurrency?'1':'';});
+  const list=h('div',{class:'stack'});
+  function renderList(){
+    list.replaceChildren(...data.transactions.slice(0,100).map(t=>Card({variant:'outlined',className:'transaction-row'},
+      h('div',{class:'row row--between'},h('div',{},h('strong',{},t.note||t.category),h('p',{class:'t-small t-muted'},`${t.date} · ${t.category}${t.kidId?' · pocket money':''}`)),h('strong',{class:t.type==='income'?'positive':'negative'},`${t.type==='income'?'+':'−'}${money(t.amount,t.currency)}`)),
+      h('div',{class:'row row--between'},h('small',{class:'t-muted'},t.currency===data.baseCurrency?'':`≈ ${money(baseValue(t))} base`),Button({label:'Delete',variant:'danger',onClick:async()=>{if(await confirmDialog({title:'Delete transaction?',body:'This cannot be undone.',confirmLabel:'Delete',danger:true})){data.transactions=data.transactions.filter(x=>x.id!==t.id);saveToast('Transaction deleted');renderList();}}}))
+    )));
+    if(!data.transactions.length) list.append(empty('Your transactions will appear here. Add your first income or expense above.'));
+  }
+  renderList();
+  return h('div',{class:'screen'},panel(heading('Add a transaction','receipt'),h('p',{class:'t-small t-muted'},`All amounts are converted using the rate you enter. Base currency: ${data.baseCurrency}.`),form),panel(heading('Recent activity','clock'),list));
+}
+
+export function BudgetsScreen() {
+  const name=input('text',{required:true,placeholder:'e.g. Groceries'});
+  const limit=input('number',{min:'0.01',step:'0.01',required:true,placeholder:'Monthly limit'});
+  const cat=select(categoryOptions(),'Food');
+  const budgetForm=formSubmit(h('form',{class:'stack'},field('Budget name',name),field('Category',cat),field(`Monthly limit (${data.baseCurrency})`,limit),formButton('Create budget')),fd=>{
+    const n=Number(fd.get('limit')); if(!(n>0)) return showToast('Enter a positive budget.',{tone:'error'});
+    data.budgets.push({id:id(),name:fd.get('name').trim(),category:fd.get('category'),limit:n}); saveToast('Budget created'); name.value='';limit.value='';paint();
+  });
+  const budgets=h('div',{class:'stack'});
+  function paint(){
+    budgets.replaceChildren(...data.budgets.map(b=>{
+      const spent=currentMonthRows().filter(t=>t.type==='expense'&&t.category===b.category).reduce((s,t)=>s+baseValue(t),0);
+      const pct=Math.min(100,spent/b.limit*100);
+      return panel(h('div',{class:'row row--between'},h('strong',{},b.name),Chip({label:`${Math.round(pct)}% used`,tone:pct>=100?'error':'secondary'})),line('Spent this month',money(spent)),line('Monthly limit',money(b.limit)),h('div',{class:'progress'},h('span',{style:`width:${pct}%`})),Button({label:'Remove budget',variant:'danger',onClick:()=>{data.budgets=data.budgets.filter(x=>x.id!==b.id);saveToast('Budget removed');paint();}}));
+    }));
+    if(!data.budgets.length) budgets.append(empty('No budgets yet. Set category limits to keep spending on track.'));
+  }
+  const goalName=input('text',{required:true,placeholder:'e.g. New laptop'});
+  const target=input('number',{min:'0.01',step:'0.01',required:true,placeholder:'Target amount'});
+  const initial=input('number',{min:'0',step:'0.01',value:'0'});
+  const goalForm=formSubmit(h('form',{class:'stack'},field('Goal name',goalName),field(`Target (${data.baseCurrency})`,target),field('Already saved',initial),formButton('Create savings goal')),fd=>{
+    const t=Number(fd.get('target')),s=Number(fd.get('saved'));if(!(t>0)||s<0)return showToast('Check the goal amounts.',{tone:'error'});
+    data.goals.push({id:id(),name:fd.get('name').trim(),target:t,saved:s,createdAt:today()});saveToast('Savings goal created');goalName.value='';target.value='';paintGoals();
+  });
+  const goals=h('div',{class:'stack'});
+  function paintGoals(){goals.replaceChildren(...data.goals.map(g=>{
+    const pct=Math.min(100,g.saved/g.target*100);
+    const add=input('number',{min:'0.01',step:'0.01',placeholder:'Add contribution'});
+    return panel(h('div',{class:'row row--between'},h('strong',{},g.name),Chip({label:`${Math.round(pct)}% saved`,tone:'secondary'})),line('Progress',`${money(g.saved)} of ${money(g.target)}`),h('div',{class:'progress'},h('span',{style:`width:${pct}%`})),h('form',{class:'row',onSubmit:e=>{e.preventDefault();const n=Number(add.value);if(!(n>0))return;g.saved+=n;saveToast('Contribution added');paintGoals();}},add,Button({label:'Add',variant:'tonal',type:'submit'})),Button({label:'Remove goal',variant:'danger',onClick:()=>{data.goals=data.goals.filter(x=>x.id!==g.id);saveToast('Goal removed');paintGoals();}}));
+  }));if(!data.goals.length)goals.append(empty('Create a goal and track progress as you save.'));}
+  paint();paintGoals();
+  return h('div',{class:'screen'},panel(heading('Monthly budgets','pie'),budgetForm,budgets),panel(heading('Savings goals','target'),goalForm,goals),PocketMoneyPanel());
+}
+
+function PocketMoneyPanel(){
+  const name=input('text',{required:true,placeholder:'Child profile name'});
+  const allowance=input('number',{min:'0.01',step:'0.01',required:true,placeholder:'Weekly allowance'});
+  const profileForm=formSubmit(h('form',{class:'stack'},field('Child name',name),field(`Weekly allowance (${data.baseCurrency})`,allowance),formButton('Add child profile')),fd=>{
+    const a=Number(fd.get('allowance'));if(!(a>0))return showToast('Enter a valid allowance.',{tone:'error'});
+    data.kids.push({id:id(),name:fd.get('name').trim(),allowance:a});saveToast('Pocket-money profile added');name.value='';paint();
+  });
+  const list=h('div',{class:'stack'});
+  function paint(){
+    list.replaceChildren(...data.kids.map(k=>{
+      const rows=data.transactions.filter(t=>t.kidId===k.id);
+      const balance=rows.reduce((s,t)=>s+(t.type==='income'?1:-1)*baseValue(t),0);
+      const spend=input('number',{min:'0.01',step:'0.01',placeholder:'Spend amount'});
+      const spendForm=h('form',{class:'row',onSubmit:e=>{e.preventDefault();const n=Number(spend.value);if(!(n>0))return;data.transactions.unshift({id:id(),type:'expense',amount:n,currency:data.baseCurrency,rate:1,baseAmount:n,category:'Other',date:today(),note:'Pocket-money spending',kidId:k.id,createdAt:Date.now()});saveToast('Pocket-money spending recorded');paint();}});
+      spendForm.append(spend,Button({label:'Record spend',variant:'tonal',type:'submit'}));
+      return panel(h('div',{class:'row row--between'},h('strong',{},k.name),Chip({label:money(balance),tone:balance<0?'error':'secondary'})),line('Weekly allowance',money(k.allowance)),spendForm,Button({label:'Pay weekly allowance',variant:'tonal',onClick:()=>{data.transactions.unshift({id:id(),type:'income',amount:k.allowance,currency:data.baseCurrency,rate:1,baseAmount:k.allowance,category:'Other',date:today(),note:'Weekly pocket-money allowance',kidId:k.id,createdAt:Date.now()});saveToast('Allowance paid');paint();}}),Button({label:'Remove profile',variant:'danger',onClick:()=>{data.kids=data.kids.filter(x=>x.id!==k.id);saveToast('Profile removed (history retained)');paint();}}));
+    }));
+    if(!data.kids.length)list.append(empty('Add a child profile to track allowances and spending separately.'));
+  }
+  paint();
+  return panel(heading('Kids’ pocket money','wallet'),h('p',{class:'t-small t-muted'},'Parent-managed profiles on this device. No child login, payments or bank connection.'),profileForm,list);
+}
+
+export function InsightsScreen(){
+  const rows=currentMonthRows();
+  const income=rows.filter(t=>t.type==='income').reduce((s,t)=>s+baseValue(t),0);
+  const expense=rows.filter(t=>t.type==='expense').reduce((s,t)=>s+baseValue(t),0);
+  const byCategory={};rows.filter(t=>t.type==='expense').forEach(t=>byCategory[t.category]=(byCategory[t.category]||0)+baseValue(t));
+  const ranked=Object.entries(byCategory).sort((a,b)=>b[1]-a[1]);
+  const max=Math.max(1,...ranked.map(x=>x[1]));
+  const recommendations=[];
+  if(expense>income&&income>0)recommendations.push('Spending is higher than income this month. Review flexible categories and upcoming bills.');
+  if(ranked[0])recommendations.push(`${ranked[0][0]} is your largest spending category at ${money(ranked[0][1])}. Check whether it matches your plan.`);
+  const over=data.budgets.filter(b=>(byCategory[b.category]||0)>b.limit);
+  if(over.length)recommendations.push(`You are over budget in ${over.map(b=>b.name).join(', ')}. Consider adjusting limits or spending.`);
+  if(!recommendations.length)recommendations.push('Keep recording transactions. Spendly will surface useful patterns as your history grows.');
+  const bars=h('div',{class:'stack'},...ranked.map(([cat,n])=>h('div',{class:'chart-row'},h('div',{class:'row row--between'},h('span',{},cat),h('strong',{},money(n))),h('div',{class:'progress'},h('span',{style:`width:${n/max*100}%`})))));
+  const months=Array.from({length:6},(_,i)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-(5-i));return d.toISOString().slice(0,7);});
+  const trend=h('div',{class:'chart-bars'},...months.map(m=>{const spent=data.transactions.filter(t=>t.date.startsWith(m)&&t.type==='expense').reduce((s,t)=>s+baseValue(t),0);const top=Math.max(1,...months.map(mm=>data.transactions.filter(t=>t.date.startsWith(mm)&&t.type==='expense').reduce((s,t)=>s+baseValue(t),0)));return h('div',{class:'chart-bar-wrap'},h('span',{class:'chart-bar-value'},spent?money(spent):'—'),h('div',{class:'chart-bar',style:`height:${Math.max(3,spent/top*100)}%`}),h('small',{},m.slice(5)));}));
+  return h('div',{class:'screen'},panel(heading('This month','bars'),h('div',{class:'grid-2'},line('Income',money(income)),line('Spending',money(expense))),line('Net cash flow',money(income-expense)),line('Savings rate',income>0?`${Math.round((income-expense)/income*100)}%`:'—')),panel(heading('Spending by category','pie'),ranked.length?bars:empty('Add expenses to see category analytics.')),panel(heading('Six-month spending trend','trendUp'),trend),panel(heading('Monthly recommendations','sparkle'),...recommendations.map(t=>h('p',{class:'recommendation'},t))));
+}
+
+export function HomeScreen(){
+  const rows=currentMonthRows(),income=rows.filter(t=>t.type==='income').reduce((s,t)=>s+baseValue(t),0),expense=rows.filter(t=>t.type==='expense').reduce((s,t)=>s+baseValue(t),0);
+  const recent=data.transactions.slice(0,3);
+  return h('div',{class:'screen'},h('div',{class:'greeting'},h('p',{class:'greeting__hello t-small'},'Your money, in one place'),h('h2',{class:'t-headline'},'Here’s your money at a glance')),
+    Card({tone:'primary',className:'hero'},h('p',{class:'t-label'},'Net this month'),h('p',{class:'hero__amount'},money(income-expense)),Chip({label:data.baseCurrency+' · stored on this device',tone:'onCard'})),
+    h('div',{class:'grid-2'},Card({tone:'secondary'},h('p',{class:'stat__label'},'Income'),h('p',{class:'stat__value'},money(income))),Card({tone:'tertiary'},h('p',{class:'stat__label'},'Spending'),h('p',{class:'stat__value'},money(expense)))),
+    panel(heading('Savings goals','target'),...data.goals.slice(0,3).map(g=>h('div',{},h('div',{class:'row row--between'},h('strong',{},g.name),h('span',{},Math.round(g.saved/g.target*100)+'%')),h('div',{class:'progress'},h('span',{style:`width:${Math.min(100,g.saved/g.target*100)}%`})))),data.goals.length?null:empty('Create a savings goal in Budgets.')),
+    panel(heading('Recent activity','clock'),...recent.map(t=>line(t.note||t.category,`${t.type==='income'?'+':'−'}${money(t.amount,t.currency)}`)),recent.length?null:empty('Your latest transactions will show here.'))
+  );
+}

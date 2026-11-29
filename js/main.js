@@ -59,7 +59,7 @@ function renderBanners(state) {
 
 function renderRoute() {
   shell.current?.destroy?.();
-  const routeId = location.hash.replace(/^#\\/?/, '').split('?')[0] || 'home';
+  const routeId = location.hash.slice(2).split('?')[0] || 'home';
   const element = (SCREENS[routeId] || HomeScreen)();
   shell.main.replaceChildren(element);
   shell.current = element;

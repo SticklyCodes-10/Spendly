@@ -190,8 +190,10 @@ export function HomeScreen(){
   refreshTotals();
   const fab=h('button',{type:'button',class:'transaction-fab','aria-label':'Add income or expense','aria-expanded':'false'},h('span',{class:'transaction-fab__plus','aria-hidden':'true'},'+'));
   let layer=null;
+  let escapeHandler=null;
   function closeSheet(){
     if(!layer)return;
+    if(escapeHandler){document.removeEventListener('keydown',escapeHandler);escapeHandler=null;}
     layer.classList.remove('is-open');
     fab.classList.remove('is-active');
     fab.setAttribute('aria-expanded','false');
@@ -207,8 +209,8 @@ export function HomeScreen(){
     sheet.append(handle,content);
     layer.append(sheet);
     layer.addEventListener('click',e=>{if(e.target===layer)closeSheet();});
-    document.addEventListener('keydown',onEscape);
-    function onEscape(e){if(e.key==='Escape'){closeSheet();document.removeEventListener('keydown',onEscape);}}
+    escapeHandler=(e)=>{if(e.key==='Escape')closeSheet();};
+    document.addEventListener('keydown',escapeHandler);
     document.body.append(layer);
     requestAnimationFrame(()=>{layer?.classList.add('is-open');fab.classList.add('is-active');fab.setAttribute('aria-expanded','true');});
     function showTypePicker(){
@@ -252,7 +254,6 @@ export function HomeScreen(){
         refreshTotals();
         showToast(isIncome?'Income added':'Expense added');
         closeSheet();
-        document.removeEventListener('keydown',onEscape);
       });
       content.replaceChildren(back,title,form);
       amount.focus({preventScroll:true});

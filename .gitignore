@@ -1,0 +1,24 @@
+# Node
+node_modules/
+npm-debug.log*
+.npm/
+
+# Web build output
+dist/
+
+# Local environment
+.env
+.env.*
+!.env.example
+
+# Android / Gradle local artifacts
+.gradle/
+**/build/
+local.properties
+.idea/
+*.iml
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.vscode/

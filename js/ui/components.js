@@ -44,25 +44,6 @@ export function Chip({ label, icon: iconName, tone }) {
   return h('span', { class: `chip ${toneClass}`.trim() }, iconName && icon(iconName, { size: 'sm' }), label);
 }
 
-export function EmptyState({ icon: iconName, title, body, status, tone = 'primary' }) {
-  return h(
-    'div',
-    { class: 'empty-state' },
-    h('div', { class: `blob blob--${tone}`, 'aria-hidden': 'true' }, icon(iconName, { size: 'xl' })),
-    status && Chip({ label: status, tone }),
-    h('h2', { class: 't-title' }, title),
-    h('p', { class: 'empty-state__body' }, body)
-  );
-}
-
-/** Decorative placeholder rows showing where content will appear. Hidden from assistive tech. */
-export function SkeletonList(count = 3) {
-  const rows = Array.from({ length: count }, () =>
-    h('div', { class: 'skeleton-row' }, h('div', { class: 'skeleton-dot' }), h('div', { class: 'skeleton-lines' }, h('div', { class: 'skeleton-line' }), h('div', { class: 'skeleton-line' })), h('div', { class: 'skeleton-pill' }))
-  );
-  return h('div', { class: 'skeleton-list', 'aria-hidden': 'true' }, ...rows);
-}
-
 /** Accessible radio-group style segmented control with arrow-key support. */
 export function Segmented({ label, options, value, onChange }) {
   let current = value;

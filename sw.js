@@ -1,7 +1,7 @@
 /* Spendly service worker — optional offline cache for the app shell.
    Strategy: precache known shell files, then stale-while-revalidate for same-origin GETs.
    Bump CACHE_VERSION when shipping changes to force old caches to be removed. */
-const CACHE_VERSION = 'spendly-shell-v1';
+const CACHE_VERSION = 'spendly-shell-v2';
 
 const SHELL = [
   './',
@@ -13,6 +13,7 @@ const SHELL = [
   './css/screens.css',
   './js/theme-boot.js',
   './js/main.js',
+  './js/finance.js',
   './js/config.js',
   './js/core/appState.js',
   './js/core/store.js',

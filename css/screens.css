@@ -79,3 +79,19 @@
 .onboarding__actions { display: flex; gap: var(--space-3); }
 .onboarding__actions .btn--filled { flex: 1; min-height: 3.5rem; }
 .onboarding__art.is-switching .blob { animation: blob-morph 9s ease-in-out infinite alternate, icon-pop var(--dur-3) var(--ease-spring); }
+
+
+/* ---------- Finance features ---------- */
+.transaction-row { display:grid; gap:var(--space-2); padding:var(--space-4); }
+.positive { color:var(--c-secondary); }
+.negative { color:var(--c-error); }
+.progress { height:.65rem; overflow:hidden; border-radius:var(--radius-full); background:var(--c-surface-high); margin:var(--space-2) 0 var(--space-3); }
+.progress > span { display:block; height:100%; border-radius:inherit; background:var(--c-primary); transition:width .25s ease; }
+.chart-row { display:grid; gap:var(--space-2); }
+.chart-bars { display:flex; align-items:flex-end; justify-content:space-around; gap:var(--space-2); min-height:12rem; padding:var(--space-3) 0; }
+.chart-bar-wrap { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:var(--space-2); height:11rem; min-width:0; }
+.chart-bar { width:min(2rem,70%); min-height:3px; border-radius:var(--radius-md) var(--radius-md) 0 0; background:var(--c-tertiary); }
+.chart-bar-value { font-size:.65rem; color:var(--c-on-surface-variant); text-align:center; overflow-wrap:anywhere; }
+.recommendation { padding:var(--space-3); border-radius:var(--radius-md); background:var(--c-surface-high); }
+select.input { appearance:auto; }
+@media (prefers-reduced-motion:reduce) { .progress > span { transition:none; } }

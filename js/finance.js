@@ -165,22 +165,103 @@ export function InsightsScreen(){
 }
 
 export function HomeScreen(){
-  const rows=currentMonthRows();
-  const income=rows.filter(t=>t.type==='income').reduce((sum,t)=>sum+baseValue(t),0);
-  const expense=rows.filter(t=>t.type==='expense').reduce((sum,t)=>sum+baseValue(t),0);
-  const savings=income-expense;
-  const monthLabel=new Intl.DateTimeFormat(undefined,{month:'long',year:'numeric'}).format(new Date());
-  const metric=(label,value,glyph,tone)=>h('div',{class:`money-metric money-metric--${tone}`},
-    h('span',{class:'money-metric__icon','aria-hidden':'true'},h('span',{class:'money-metric__glyph'},glyph)),
-    h('div',{class:'money-metric__copy'},h('p',{class:'money-metric__label'},label),h('p',{class:'money-metric__value'},money(value)))
+  const screen=h('div',{class:'screen home-screen'});
+  const intro=h('section',{class:'home-intro'},h('p',{class:'home-eyebrow'},'YOUR MONEY, IN ONE PLACE'),h('h2',{class:'home-title'},'A clearer view\\nof your money.'),h('p',{class:'home-period'},new Intl.DateTimeFormat(undefined,{month:'long',year:'numeric'}).format(new Date())));
+  const savingsValue=h('p',{class:'overview-card__savings'});
+  const incomeValue=h('p',{class:'money-metric__value'});
+  const expenseValue=h('p',{class:'money-metric__value'});
+  const overview=h('section',{class:'overview-card','aria-label':'Monthly savings, income and expenses'},
+    h('div',{class:'overview-card__top'},h('div',{},h('p',{class:'overview-card__eyebrow'},'SAVINGS THIS MONTH'),savingsValue),h('span',{class:'overview-card__badge'},'NET SAVINGS')),
+    h('div',{class:'overview-card__divider'}),
+    h('div',{class:'overview-card__metrics'},
+      h('div',{class:'money-metric money-metric--income'},h('span',{class:'money-metric__icon','aria-hidden':'true'},'↙'),h('div',{class:'money-metric__copy'},h('p',{class:'money-metric__label'},'Income'),incomeValue)),
+      h('div',{class:'money-metric money-metric--expense'},h('span',{class:'money-metric__icon','aria-hidden':'true'},'↗'),h('div',{class:'money-metric__copy'},h('p',{class:'money-metric__label'},'Expenses'),expenseValue))
+    )
   );
-  return h('div',{class:'screen home-screen'},
-    h('section',{class:'home-intro'},h('p',{class:'home-eyebrow'},'YOUR MONEY, IN ONE PLACE'),h('h2',{class:'home-title'},'A clearer view\nof your money.'),h('p',{class:'home-period'},monthLabel)),
-    h('section',{class:'overview-card','aria-label':'Monthly savings, income and expenses'},
-      h('div',{class:'overview-card__top'},h('div',{},h('p',{class:'overview-card__eyebrow'},'SAVINGS THIS MONTH'),h('p',{class:'overview-card__savings'},money(savings))),h('span',{class:'overview-card__badge'},'NET SAVINGS')),
-      h('div',{class:'overview-card__divider'}),
-      h('div',{class:'overview-card__metrics'},metric('Income',income,'↙','income'),metric('Expenses',expense,'↗','expense'))
-    ),
-    h('p',{class:'home-footnote'},'Savings are calculated as income minus expenses for this month. Your financial data stays on this device.')
-  );
+  const footnote=h('p',{class:'home-footnote'},'Savings are calculated as income minus expenses for this month. Your financial data stays on this device.');
+  function refreshTotals(){
+    const rows=currentMonthRows();
+    const income=rows.filter(t=>t.type==='income').reduce((sum,t)=>sum+baseValue(t),0);
+    const expense=rows.filter(t=>t.type==='expense').reduce((sum,t)=>sum+baseValue(t),0);
+    savingsValue.textContent=money(income-expense);
+    incomeValue.textContent=money(income);
+    expenseValue.textContent=money(expense);
+  }
+  refreshTotals();
+  const fab=h('button',{type:'button',class:'transaction-fab','aria-label':'Add income or expense','aria-expanded':'false'},h('span',{class:'transaction-fab__plus','aria-hidden':'true'},'+'));
+  let layer=null;
+  function closeSheet(){
+    if(!layer)return;
+    layer.classList.remove('is-open');
+    fab.classList.remove('is-active');
+    fab.setAttribute('aria-expanded','false');
+    const old=layer;layer=null;
+    window.setTimeout(()=>old.remove(),260);
+  }
+  function openSheet(){
+    if(layer)return;
+    layer=h('div',{class:'transaction-scrim','role':'presentation'});
+    const sheet=h('section',{class:'transaction-sheet','role':'dialog','aria-modal':'true','aria-labelledby':'transaction-sheet-title'});
+    const handle=h('div',{class:'transaction-sheet__handle','aria-hidden':'true'});
+    const content=h('div',{class:'transaction-sheet__content'});
+    sheet.append(handle,content);
+    layer.append(sheet);
+    layer.addEventListener('click',e=>{if(e.target===layer)closeSheet();});
+    document.addEventListener('keydown',onEscape);
+    function onEscape(e){if(e.key==='Escape'){closeSheet();document.removeEventListener('keydown',onEscape);}}
+    document.body.append(layer);
+    requestAnimationFrame(()=>{layer?.classList.add('is-open');fab.classList.add('is-active');fab.setAttribute('aria-expanded','true');});
+    function showTypePicker(){
+      content.replaceChildren(
+        h('div',{class:'transaction-sheet__heading'},h('p',{class:'home-eyebrow'},'NEW TRANSACTION'),h('h2',{id:'transaction-sheet-title'},'What would you like to add?'),h('p',{class:'t-muted'},'Choose the type of transaction.')),
+        h('div',{class:'transaction-type-options'},
+          h('button',{type:'button',class:'transaction-type transaction-type--income',onClick:()=>showTransactionForm('income')},h('span',{class:'transaction-type__icon','aria-hidden':'true'},'↙'),h('span',{},h('strong',{},'Income'),h('small',{},'Money coming in'))),
+          h('button',{type:'button',class:'transaction-type transaction-type--expense',onClick:()=>showTransactionForm('expense')},h('span',{class:'transaction-type__icon','aria-hidden':'true'},'↗'),h('span',{},h('strong',{},'Expense'),h('small',{},'Money going out')))
+        ),
+        h('button',{type:'button',class:'transaction-sheet__cancel',onClick:closeSheet},'Cancel')
+      );
+    }
+    function showTransactionForm(type){
+      const isIncome=type==='income';
+      const amount=input('number',{name:'amount',inputmode:'decimal',min:'0.01',step:'any',required:true,placeholder:'0.00',autocomplete:'off'});
+      const date=input('date',{name:'date',value:today(),required:true});
+      const reason=input('text',{name:'reason',required:true,maxlength:'80',placeholder:isIncome?'e.g. Monthly salary':'e.g. Lunch with friends'});
+      const category=select((isIncome?['Salary','Freelance','Business','Gift','Interest','Other']:['Food','Transport','Housing','Bills','Shopping','Health','Education','Entertainment','Travel','Other']).map(c=>[c,c]),isIncome?'Salary':'Food','category');
+      const note=input('text',{name:'note',maxlength:'240',placeholder:'Anything else to remember? (optional)'});
+      const form=h('form',{class:'transaction-form'});
+      const back=h('button',{type:'button',class:'transaction-back',onClick:showTypePicker},'← Back');
+      const title=h('div',{class:'transaction-sheet__heading'},h('p',{class:'home-eyebrow'},isIncome?'ADD INCOME':'ADD EXPENSE'),h('h2',{id:'transaction-sheet-title'},isIncome?'Record income':'Record an expense'),h('p',{class:'t-muted'},isIncome?'Add money you received.':'Add money you spent.'));
+      form.append(
+        field(isIncome?'How much did you receive?':'How much did you spend?',amount),
+        field(isIncome?'When did you receive it?':'When did you spend it?',date),
+        field('For what reason?',reason),
+        field('Category',category),
+        field('Additional note',note),
+        h('p',{class:'transaction-form__currency'},'Amount in '+data.baseCurrency+' · Your reporting currency'),
+        Button({label:isIncome?'Save income':'Save expense',type:'submit',block:true})
+      );
+      form.addEventListener('submit',e=>{
+        e.preventDefault();
+        const value=Number(amount.value);
+        if(!Number.isFinite(value)||value<=0){showToast('Enter an amount greater than zero.',{tone:'error'});amount.focus();return;}
+        if(!date.value){showToast('Choose when this happened.',{tone:'error'});date.focus();return;}
+        const description=String(reason.value||'').trim();
+        if(!description){showToast('Add a reason for this transaction.',{tone:'error'});reason.focus();return;}
+        data.transactions.unshift({id:id(),type,amount:value,currency:data.baseCurrency,rate:1,baseAmount:value,category:category.value,date:date.value,note:description+(String(note.value||'').trim()?' · '+String(note.value).trim():''),createdAt:Date.now()});
+        if(!save())return;
+        refreshTotals();
+        showToast(isIncome?'Income added':'Expense added');
+        closeSheet();
+        document.removeEventListener('keydown',onEscape);
+      });
+      content.replaceChildren(back,title,form);
+      amount.focus({preventScroll:true});
+    }
+    showTypePicker();
+    const cancel=h('button',{type:'button',class:'transaction-sheet__close','aria-label':'Close',onClick:closeSheet},'×');
+    sheet.append(cancel);
+  }
+  fab.addEventListener('click',()=>layer?closeSheet():openSheet());
+  screen.append(intro,overview,footnote,fab);
+  return screen;
 }

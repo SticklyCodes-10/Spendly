@@ -214,3 +214,26 @@
 @keyframes toast-in { from { opacity: 0; transform: translateY(16px) scale(0.92); } to { opacity: 1; transform: none; } }
 @keyframes toast-out { to { opacity: 0; transform: translateY(8px) scale(0.95); } }
 @keyframes dialog-in { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: none; } }
+
+
+/* ---------- Material 3 Expressive navigation ---------- */
+.bottom-nav {
+  align-items:center; justify-content:space-around; gap:.15rem;
+  min-height:5.2rem; padding:.35rem .45rem calc(.35rem + var(--safe-bottom));
+  border-radius:1.65rem 1.65rem 0 0;
+  background:color-mix(in srgb,var(--c-surface-container) 94%,transparent);
+  backdrop-filter:blur(22px); -webkit-backdrop-filter:blur(22px);
+  box-shadow:0 -8px 32px rgb(var(--shadow-rgb) / .12);
+}
+.nav-item { min-width:0; min-height:4.2rem; padding:.4rem .1rem .2rem; gap:.25rem; }
+.nav-item__pill { width:3.3rem; height:2rem; }
+.nav-item__label { font-size:.67rem; letter-spacing:.01em; }
+.nav-add {
+  flex:0 0 3.65rem; display:grid; place-items:center; width:3.65rem; height:3.65rem;
+  margin:-1.2rem .12rem 0; border:0; border-radius:1.35rem 1.35rem 1.35rem .55rem;
+  background:var(--c-primary); color:var(--c-on-primary); box-shadow:0 7px 18px rgb(var(--shadow-rgb) / .22);
+  transition:transform var(--dur-3) var(--ease-spring),border-radius var(--dur-3) var(--ease-spring);
+}
+.nav-add:active { transform:scale(.88) rotate(-8deg); border-radius:50%; }
+.nav-add__shape { font:400 2.25rem/1 var(--font-body); }
+@media(min-width:600px) { .bottom-nav { bottom:1rem; border-radius:2rem; width:min(calc(100% - 2rem),var(--content-max)); } }

@@ -85,7 +85,7 @@ export function BudgetsScreen() {
   const target=input('number',{min:'0.01',step:'0.01',required:true,placeholder:'Target amount'});
   const initial=input('number',{min:'0',step:'0.01',value:'0'});
   const goalForm=formSubmit(h('form',{class:'stack'},field('Goal name',goalName),field(`Target (${data.baseCurrency})`,target),field('Already saved',initial),formButton('Create savings goal')),fd=>{
-    const t=Number(fd.get('sparkle')),s=Number(fd.get('saved'));if(!(t>0)||s<0)return showToast('Check the goal amounts.',{tone:'error'});
+    const t=Number(fd.get('target')),s=Number(fd.get('saved'));if(!(t>0)||s<0)return showToast('Check the goal amounts.',{tone:'error'});
     data.goals.push({id:id(),name:fd.get('name').trim(),target:t,saved:s,createdAt:today()});saveToast('Savings goal created');goalName.value='';target.value='';paintGoals();
   });
   const goals=h('div',{class:'stack'});
@@ -99,8 +99,8 @@ export function BudgetsScreen() {
 }
 
 function PocketMoneyPanel(){
-  const name=input('text',{required:true,placeholder:'Child profile name'});
-  const allowance=input('number',{min:'0.01',step:'0.01',required:true,placeholder:'Weekly allowance'});
+  const name=input('text',{name:'name',required:true,placeholder:'Child profile name'});
+  const allowance=input('number',{name:'allowance',min:'0.01',step:'0.01',required:true,placeholder:'Weekly allowance'});
   const profileForm=formSubmit(h('form',{class:'stack'},field('Child name',name),field(`Weekly allowance (${data.baseCurrency})`,allowance),formButton('Add child profile')),fd=>{
     const a=Number(fd.get('allowance'));if(!(a>0))return showToast('Enter a valid allowance.',{tone:'error'});
     data.kids.push({id:id(),name:fd.get('name').trim(),allowance:a});saveToast('Pocket-money profile added');name.value='';paint();

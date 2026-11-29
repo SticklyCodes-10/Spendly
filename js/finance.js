@@ -6,7 +6,7 @@ import { showToast, confirmDialog } from './ui/feedback.js';
 const KEY = 'spendly.finance.v1';
 const CURRENCIES = ['USD','EUR','GBP','LKR','INR','AUD','CAD','SGD','AED','JPY','NZD','CHF'];
 const CATEGORIES = ['Food','Transport','Housing','Bills','Shopping','Health','Education','Entertainment','Salary','Freelance','Gifts','Savings','Other'];
-const today = () => new Date().toISOString().slice(0,10);
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
 const monthKey = (d=today()) => d.slice(0,7);
 const id = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 const blank = () => ({ transactions: [], budgets: [], goals: [], kids: [], baseCurrency: 'LKR', pocketEnabled: false });
@@ -26,11 +26,18 @@ const empty = (text) => h('p',{class:'t-muted'},text);
 const line = (label,value) => h('div',{class:'list-row'},h('span',{class:'list-row__label'},label),h('strong',{class:'list-row__value'},value));
 const formButton = (label) => Button({label,type:'submit',block:true});
 function formSubmit(form, callback) { form.addEventListener('submit', async e=>{e.preventDefault(); await callback(new FormData(form));}); return form; }
-function currentMonthRows() { return data.transactions.filter(t=>t.date.startsWith(monthKey())); }
+function currentMonthRows() { return data.transactions.filter(t=>typeof t.date === 'string' && t.date.startsWith(monthKey())); }
 function baseValue(t) { return Number(t.baseAmount ?? t.amount * (t.rate||1)); }
 function categoryOptions() { return CATEGORIES.map(c=>[c,c]); }
 function currencyOptions() { return CURRENCIES.map(c=>[c,c]); }
 function saveToast(message) { if(save()) showToast(message); }
+function commitChange(change, message) {
+  const previous = JSON.parse(JSON.stringify(data));
+  change();
+  if (save()) { if (message) showToast(message); return true; }
+  data = previous;
+  return false;
+}
 
 export function HistoryScreen() {
   const list=h('div',{class:'stack'});
@@ -42,7 +49,7 @@ export function HistoryScreen() {
         h('div',{},h('strong',{},t.note||t.category||'Transaction'),h('p',{class:'t-small t-muted'},`${t.date} · ${t.category||'Other'}`)),
         h('strong',{class:t.type==='income'?'positive':'negative'},`${t.type==='income'?'+':'−'}${money(t.amount,t.currency)}`)
       ),
-      h('div',{class:'row row--between'},h('small',{class:'t-muted'},t.currency===data.baseCurrency?'':`≈ ${money(baseValue(t))} base`),Button({label:'Delete',variant:'danger',onClick:async()=>{if(await confirmDialog({title:'Delete transaction?',body:'This cannot be undone.',confirmLabel:'Delete',danger:true})){data.transactions=data.transactions.filter(x=>x.id!==t.id);saveToast('Transaction deleted');paint();}}}))
+      h('div',{class:'row row--between'},h('small',{class:'t-muted'},t.currency===data.baseCurrency?'':`≈ ${money(baseValue(t))} base`),Button({label:'Delete',variant:'danger',onClick:async()=>{if(await confirmDialog({title:'Delete transaction?',body:'This cannot be undone.',confirmLabel:'Delete',danger:true})){if(commitChange(()=>{data.transactions=data.transactions.filter(x=>x.id!==t.id);},'Transaction deleted'))paint();}}}))
     )));
     if(!rows.length)list.append(empty(data.transactions.length?'No activity matches this filter yet.':'Your activity will appear here after you add your first transaction.'));
   }
@@ -67,9 +74,9 @@ export function SavingsScreen() {
     goals.replaceChildren(...data.goals.map(g=>{
       const pct=Math.max(0,Math.min(100,g.saved/g.target*100));
       const contribution=input('number',{min:'0.01',step:'any',placeholder:'Add to your goal'});
-      const contributionForm=h('form',{class:'row',onSubmit:e=>{e.preventDefault();const n=Number(contribution.value);if(!Number.isFinite(n)||n<=0)return showToast('Enter a positive contribution.',{tone:'error'});g.saved+=n;saveToast('Savings progress updated');paintGoals();}});
+      const contributionForm=h('form',{class:'row',onSubmit:e=>{e.preventDefault();const n=Number(contribution.value);if(!Number.isFinite(n)||n<=0)return showToast('Enter a positive contribution.',{tone:'error'});if(commitChange(()=>{g.saved+=n;},'Savings progress updated'))paintGoals();}});
       contributionForm.append(contribution,Button({label:'Add',variant:'tonal',type:'submit'}));
-      return panel(h('div',{class:'row row--between'},h('strong',{},g.name),Chip({label:`${Math.round(pct)}% there`,tone:'secondary'})),line('Saved so far',money(g.saved)),line('Target',money(g.target)),h('div',{class:'progress'},h('span',{style:`width:${pct}%`})),contributionForm,Button({label:'Remove goal',variant:'danger',onClick:async()=>{if(await confirmDialog({title:'Remove savings goal?',body:'Your saved transaction history will not be changed.',confirmLabel:'Remove',danger:true})){data.goals=data.goals.filter(x=>x.id!==g.id);saveToast('Goal removed');paintGoals();}}}));
+      return panel(h('div',{class:'row row--between'},h('strong',{},g.name),Chip({label:`${Math.round(pct)}% there`,tone:'secondary'})),line('Saved so far',money(g.saved)),line('Target',money(g.target)),h('div',{class:'progress'},h('span',{style:`width:${pct}%`})),contributionForm,Button({label:'Remove goal',variant:'danger',onClick:async()=>{if(await confirmDialog({title:'Remove savings goal?',body:'Your saved transaction history will not be changed.',confirmLabel:'Remove',danger:true})){if(commitChange(()=>{data.goals=data.goals.filter(x=>x.id!==g.id);},'Goal removed'))paintGoals();}}}));
     }));
     if(!data.goals.length)goals.append(empty('Start with something small. Give your next goal a name and a target.'));
   }
@@ -77,9 +84,8 @@ export function SavingsScreen() {
     e.preventDefault();
     const t=Number(target.value),s=Number(initial.value),name=String(goalName.value||'').trim();
     if(!name||!Number.isFinite(t)||t<=0||!Number.isFinite(s)||s<0)return showToast('Check the goal name and amounts.',{tone:'error'});
-    data.goals.push({id:id(),name,target:t,saved:s,createdAt:today()});
-    if(!save())return;
-    showToast('Savings goal created');goalName.value='';target.value='';initial.value='0';paintGoals();
+    if(!commitChange(()=>data.goals.push({id:id(),name,target:t,saved:s,createdAt:today()}),'Savings goal created'))return;
+    goalName.value='';target.value='';initial.value='0';paintGoals();
   });
   paintGoals();
   const orb=h('div',{class:'savings-orbit','aria-hidden':'true'},h('span',{class:'savings-orbit__core'},'✦'),h('i',{}),h('b',{}));
@@ -191,7 +197,7 @@ export function InsightsScreen(){
 
 export function HomeScreen(){
   const screen=h('div',{class:'screen home-screen'});
-  const intro=h('section',{class:'home-intro'},h('p',{class:'home-eyebrow'},'YOUR MONEY, IN ONE PLACE'),h('h2',{class:'home-title'},'A clearer view\\nof your money.'),h('p',{class:'home-period'},new Intl.DateTimeFormat(undefined,{month:'long',year:'numeric'}).format(new Date())));
+  const intro=h('section',{class:'home-intro'},h('p',{class:'home-eyebrow'},'YOUR MONEY, IN ONE PLACE'),h('h2',{class:'home-title'},'A clearer view\nof your money.'),h('p',{class:'home-period'},new Intl.DateTimeFormat(undefined,{month:'long',year:'numeric'}).format(new Date())));
   const savingsValue=h('p',{class:'overview-card__savings'});
   const incomeValue=h('p',{class:'money-metric__value'});
   const expenseValue=h('p',{class:'money-metric__value'});
@@ -213,15 +219,12 @@ export function HomeScreen(){
     expenseValue.textContent=money(expense);
   }
   refreshTotals();
-  const fab=h('button',{type:'button',class:'transaction-fab','aria-label':'Add income or expense','aria-expanded':'false'},h('span',{class:'transaction-fab__plus','aria-hidden':'true'},'+'));
   let layer=null;
   let escapeHandler=null;
   function closeSheet(){
     if(!layer)return;
     if(escapeHandler){document.removeEventListener('keydown',escapeHandler);escapeHandler=null;}
     layer.classList.remove('is-open');
-    fab.classList.remove('is-active');
-    fab.setAttribute('aria-expanded','false');
     const old=layer;layer=null;
     window.setTimeout(()=>old.remove(),260);
   }
@@ -237,7 +240,7 @@ export function HomeScreen(){
     escapeHandler=(e)=>{if(e.key==='Escape')closeSheet();};
     document.addEventListener('keydown',escapeHandler);
     document.body.append(layer);
-    requestAnimationFrame(()=>{layer?.classList.add('is-open');fab.classList.add('is-active');fab.setAttribute('aria-expanded','true');});
+    requestAnimationFrame(()=>{layer?.classList.add('is-open');});
     function showTypePicker(){
       content.replaceChildren(
         h('div',{class:'transaction-sheet__heading'},h('p',{class:'home-eyebrow'},'NEW TRANSACTION'),h('h2',{id:'transaction-sheet-title'},'What would you like to add?'),h('p',{class:'t-muted'},'Choose the type of transaction.')),
@@ -274,8 +277,7 @@ export function HomeScreen(){
         if(!date.value){showToast('Choose when this happened.',{tone:'error'});date.focus();return;}
         const description=String(reason.value||'').trim();
         if(!description){showToast('Add a reason for this transaction.',{tone:'error'});reason.focus();return;}
-        data.transactions.unshift({id:id(),type,amount:value,currency:data.baseCurrency,rate:1,baseAmount:value,category:category.value,date:date.value,note:description+(String(note.value||'').trim()?' · '+String(note.value).trim():''),createdAt:Date.now()});
-        if(!save())return;
+        if(!commitChange(()=>data.transactions.unshift({id:id(),type,amount:value,currency:data.baseCurrency,rate:1,baseAmount:value,category:category.value,date:date.value,note:description+(String(note.value||'').trim()?' · '+String(note.value).trim():''),createdAt:Date.now()})))return;
         refreshTotals();
         showToast(isIncome?'Income added':'Expense added');
         closeSheet();
@@ -289,7 +291,6 @@ export function HomeScreen(){
   }
   const addHandler=()=>openSheet();
   window.addEventListener('spendly:add-transaction',addHandler);
-  fab.addEventListener('click',()=>layer?closeSheet():openSheet());
   screen.append(intro,overview,footnote);
   screen.destroy=()=>{window.removeEventListener('spendly:add-transaction',addHandler);closeSheet();};
   return screen;

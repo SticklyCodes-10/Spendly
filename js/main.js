@@ -11,9 +11,10 @@ import { BottomNav } from './ui/bottomNav.js';
 import { IconButton } from './ui/components.js';
 import { icon } from './ui/icons.js';
 import { showToast } from './ui/feedback.js';
-import { HomeScreen } from './finance.js';
+import { HomeScreen, SavingsScreen, HistoryScreen } from './finance.js';
+import { SettingsScreen } from './screens/settings.js';
 
-const SCREENS = { home: HomeScreen };
+const SCREENS = { home: HomeScreen, savings: SavingsScreen, history: HistoryScreen, settings: SettingsScreen };
 
 const shell = { root: null, header: null, banners: null, main: null, nav: null, current: null, currentId: null };
 
@@ -22,7 +23,7 @@ function buildShell(container) {
   shell.banners = h('div', { class: 'shell__banners' });
   shell.main = h('main', { class: 'shell__main', id: 'main', tabindex: '-1' });
   shell.nav = BottomNav({ routes: ROUTES });
-  shell.nav.hidden = true;
+  shell.nav.hidden = false;
   shell.root = h('div', { class: 'shell' }, shell.header, shell.banners, shell.main, shell.nav);
   container.replaceChildren(shell.root);
 }
@@ -58,13 +59,15 @@ function renderBanners(state) {
 
 function renderRoute() {
   shell.current?.destroy?.();
-  const element = HomeScreen();
+  const routeId = location.hash.replace(/^#\\/?/, '').split('?')[0] || 'home';
+  const element = (SCREENS[routeId] || HomeScreen)();
   shell.main.replaceChildren(element);
   shell.current = element;
   const isFirst = shell.currentId === null;
-  shell.currentId = 'home';
-  renderHeader('home');
-  const route = ROUTES[0];
+  shell.currentId = routeId;
+  shell.nav.setActive(routeId);
+  renderHeader(routeId);
+  const route = ROUTES.find((r) => r.id === routeId) || ROUTES[0];
   document.title = `${route.title} · ${APP.name}`;
   window.scrollTo(0, 0);
   if (!isFirst) shell.main.focus({ preventScroll: true });
@@ -108,7 +111,7 @@ async function init() {
     syncBanners(appStore.getState());
 
     startRouter({
-      routes: ['home'],
+      routes: ROUTES.map((route) => route.id),
       fallback: 'home',
       onRoute: renderRoute
     });

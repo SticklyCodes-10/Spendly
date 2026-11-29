@@ -237,3 +237,30 @@
 .nav-add:active { transform:scale(.88) rotate(-8deg); border-radius:50%; }
 .nav-add__shape { font:400 2.25rem/1 var(--font-body); }
 @media(min-width:600px) { .bottom-nav { bottom:1rem; border-radius:2rem; width:min(calc(100% - 2rem),var(--content-max)); } }
+
+
+/* Expressive savings destination */
+.page-intro { display:grid; gap:.55rem; padding:.6rem .1rem .35rem; }
+.savings-hero {
+  position:relative; isolation:isolate; overflow:hidden; display:grid; gap:.7rem;
+  padding:1.5rem; border-radius:2.5rem 2.5rem 1.1rem 2.5rem;
+  color:var(--c-on-primary-container); background:var(--c-primary-container);
+  box-shadow:var(--shadow-2);
+}
+.savings-hero::before {
+  content:""; position:absolute; z-index:-1; width:13rem; height:13rem; right:-4rem; top:-5rem;
+  border-radius:38% 62% 56% 44% / 48% 42% 58% 52%;
+  background:var(--c-secondary-container); opacity:.9;
+  animation:blob-morph 11s ease-in-out infinite alternate;
+}
+.savings-hero__eyebrow { font-size:.7rem; font-weight:850; letter-spacing:.14em; }
+.savings-hero__amount { font:850 clamp(2.5rem,11vw,3.6rem)/1 var(--font-display); letter-spacing:-.06em; overflow-wrap:anywhere; }
+.savings-hero__stats { display:grid; grid-template-columns:1fr 1fr; gap:.65rem; margin-top:.4rem; }
+.savings-hero__stats > div { display:grid; gap:.25rem; padding:.8rem; border-radius:1.25rem; background:color-mix(in srgb,var(--c-surface) 52%,transparent); }
+.savings-hero__stats small { font-size:.65rem; font-weight:850; letter-spacing:.12em; opacity:.75; }
+.savings-hero__stats strong { font:800 1.1rem var(--font-display); overflow-wrap:anywhere; }
+.savings-orbit { position:absolute; right:1.25rem; top:1.15rem; width:4.5rem; height:4.5rem; }
+.savings-orbit__core { position:absolute; inset:.9rem; display:grid; place-items:center; border-radius:50%; color:var(--c-on-tertiary-container); background:var(--c-tertiary-container); font-size:1.4rem; box-shadow:var(--shadow-1); }
+.savings-orbit i,.savings-orbit b { position:absolute; inset:0; border:1px solid color-mix(in srgb,var(--c-primary) 38%,transparent); border-radius:42% 58% 55% 45%; transform:rotate(35deg); }
+.savings-orbit b { transform:rotate(-35deg); border-color:color-mix(in srgb,var(--c-tertiary) 55%,transparent); }
+@media(prefers-reduced-motion:reduce) { .savings-hero::before { animation:none; } }

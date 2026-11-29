@@ -61,6 +61,10 @@ export function TransactionsScreen() {
 }
 
 export function BudgetsScreen() {
+  const baseCurrency=select(currencyOptions(),data.baseCurrency);
+  const currencyPanel=panel(heading('Currency settings','wallet'),field('Reporting currency',baseCurrency),h('p',{class:'t-small t-muted'},'Amounts in different currencies are converted using the exchange rate entered with each transaction. To avoid silently changing historical values, reporting currency can only be changed before recording financial data.'));
+  baseCurrency.disabled=Boolean(data.transactions.length||data.budgets.length||data.goals.length);
+  baseCurrency.addEventListener('change',()=>{data.baseCurrency=baseCurrency.value;saveToast('Reporting currency updated');});
   const name=input('text',{required:true,placeholder:'e.g. Groceries'});
   const limit=input('number',{min:'0.01',step:'0.01',required:true,placeholder:'Monthly limit'});
   const cat=select(categoryOptions(),'Food');
@@ -91,7 +95,7 @@ export function BudgetsScreen() {
     return panel(h('div',{class:'row row--between'},h('strong',{},g.name),Chip({label:`${Math.round(pct)}% saved`,tone:'secondary'})),line('Progress',`${money(g.saved)} of ${money(g.target)}`),h('div',{class:'progress'},h('span',{style:`width:${pct}%`})),h('form',{class:'row',onSubmit:e=>{e.preventDefault();const n=Number(add.value);if(!(n>0))return;g.saved+=n;saveToast('Contribution added');paintGoals();}},add,Button({label:'Add',variant:'tonal',type:'submit'})),Button({label:'Remove goal',variant:'danger',onClick:()=>{data.goals=data.goals.filter(x=>x.id!==g.id);saveToast('Goal removed');paintGoals();}}));
   }));if(!data.goals.length)goals.append(empty('Create a goal and track progress as you save.'));}
   paint();paintGoals();
-  return h('div',{class:'screen'},panel(heading('Monthly budgets','pie'),budgetForm,budgets),panel(heading('Savings goals','target'),goalForm,goals),PocketMoneyPanel());
+  return h('div',{class:'screen'},currencyPanel,panel(heading('Monthly budgets','pie'),budgetForm,budgets),panel(heading('Savings goals','target'),goalForm,goals),PocketMoneyPanel());
 }
 
 function PocketMoneyPanel(){
@@ -133,7 +137,11 @@ export function InsightsScreen(){
   const bars=h('div',{class:'stack'},...ranked.map(([cat,n])=>h('div',{class:'chart-row'},h('div',{class:'row row--between'},h('span',{},cat),h('strong',{},money(n))),h('div',{class:'progress'},h('span',{style:`width:${n/max*100}%`})))));
   const months=Array.from({length:6},(_,i)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-(5-i));return d.toISOString().slice(0,7);});
   const trend=h('div',{class:'chart-bars'},...months.map(m=>{const spent=data.transactions.filter(t=>t.date.startsWith(m)&&t.type==='expense').reduce((s,t)=>s+baseValue(t),0);const top=Math.max(1,...months.map(mm=>data.transactions.filter(t=>t.date.startsWith(mm)&&t.type==='expense').reduce((s,t)=>s+baseValue(t),0)));return h('div',{class:'chart-bar-wrap'},h('span',{class:'chart-bar-value'},spent?money(spent):'—'),h('div',{class:'chart-bar',style:`height:${Math.max(3,spent/top*100)}%`}),h('small',{},m.slice(5)));}));
-  return h('div',{class:'screen'},panel(heading('This month','bars'),h('div',{class:'grid-2'},line('Income',money(income)),line('Spending',money(expense))),line('Net cash flow',money(income-expense)),line('Savings rate',income>0?`${Math.round((income-expense)/income*100)}%`:'—')),panel(heading('Spending by category','pie'),ranked.length?bars:empty('Add expenses to see category analytics.')),panel(heading('Six-month spending trend','trendUp'),trend),panel(heading('Monthly recommendations','sparkle'),...recommendations.map(t=>h('p',{class:'recommendation'},t))));
+  const exportButton=Button({label:'Export backup (JSON)',variant:'tonal',icon:'download',onClick:()=>{
+    const blob=new Blob([JSON.stringify({version:1,exportedAt:new Date().toISOString(),...data},null,2)],{type:'application/json'});
+    const url=URL.createObjectURL(blob);const a=h('a',{href:url,download:`spendly-backup-${today()}.json`});document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);
+  }});
+  return h('div',{class:'screen'},panel(heading('This month','bars'),exportButton,h('div',{class:'grid-2'},line('Income',money(income)),line('Spending',money(expense))),line('Net cash flow',money(income-expense)),line('Savings rate',income>0?`${Math.round((income-expense)/income*100)}%`:'—')),panel(heading('Spending by category','pie'),ranked.length?bars:empty('Add expenses to see category analytics.')),panel(heading('Six-month spending trend','trendUp'),trend),panel(heading('Monthly recommendations','sparkle'),...recommendations.map(t=>h('p',{class:'recommendation'},t))));
 }
 
 export function HomeScreen(){

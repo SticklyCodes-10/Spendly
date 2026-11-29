@@ -57,7 +57,7 @@ export function TransactionsScreen() {
     if(!data.transactions.length) list.append(empty('Your transactions will appear here. Add your first income or expense above.'));
   }
   renderList();
-  return h('div',{class:'screen'},panel(heading('Add a transaction','receipt'),h('p',{class:'t-small t-muted'},`All amounts are converted using the rate you enter. Base currency: ${data.baseCurrency}.`),form),panel(heading('Recent activity','clock'),list));
+  return h('div',{class:'screen'},panel(heading('Add a transaction','receipt'),h('p',{class:'t-small t-muted'},`All amounts are converted using the rate you enter. Base currency: ${data.baseCurrency}.`),form),panel(heading('Recent activity','receipt'),list));
 }
 
 export function BudgetsScreen() {
@@ -85,7 +85,7 @@ export function BudgetsScreen() {
   const target=input('number',{min:'0.01',step:'0.01',required:true,placeholder:'Target amount'});
   const initial=input('number',{min:'0',step:'0.01',value:'0'});
   const goalForm=formSubmit(h('form',{class:'stack'},field('Goal name',goalName),field(`Target (${data.baseCurrency})`,target),field('Already saved',initial),formButton('Create savings goal')),fd=>{
-    const t=Number(fd.get('target')),s=Number(fd.get('saved'));if(!(t>0)||s<0)return showToast('Check the goal amounts.',{tone:'error'});
+    const t=Number(fd.get('sparkle')),s=Number(fd.get('saved'));if(!(t>0)||s<0)return showToast('Check the goal amounts.',{tone:'error'});
     data.goals.push({id:id(),name:fd.get('name').trim(),target:t,saved:s,createdAt:today()});saveToast('Savings goal created');goalName.value='';target.value='';paintGoals();
   });
   const goals=h('div',{class:'stack'});
@@ -95,7 +95,7 @@ export function BudgetsScreen() {
     return panel(h('div',{class:'row row--between'},h('strong',{},g.name),Chip({label:`${Math.round(pct)}% saved`,tone:'secondary'})),line('Progress',`${money(g.saved)} of ${money(g.target)}`),h('div',{class:'progress'},h('span',{style:`width:${pct}%`})),h('form',{class:'row',onSubmit:e=>{e.preventDefault();const n=Number(add.value);if(!(n>0))return;g.saved+=n;saveToast('Contribution added');paintGoals();}},add,Button({label:'Add',variant:'tonal',type:'submit'})),Button({label:'Remove goal',variant:'danger',onClick:()=>{data.goals=data.goals.filter(x=>x.id!==g.id);saveToast('Goal removed');paintGoals();}}));
   }));if(!data.goals.length)goals.append(empty('Create a goal and track progress as you save.'));}
   paint();paintGoals();
-  return h('div',{class:'screen'},currencyPanel,panel(heading('Monthly budgets','pie'),budgetForm,budgets),panel(heading('Savings goals','target'),goalForm,goals),PocketMoneyPanel());
+  return h('div',{class:'screen'},currencyPanel,panel(heading('Monthly budgets','pie'),budgetForm,budgets),panel(heading('Savings goals','sparkle'),goalForm,goals),PocketMoneyPanel());
 }
 
 function PocketMoneyPanel(){
@@ -137,7 +137,7 @@ export function InsightsScreen(){
   const bars=h('div',{class:'stack'},...ranked.map(([cat,n])=>h('div',{class:'chart-row'},h('div',{class:'row row--between'},h('span',{},cat),h('strong',{},money(n))),h('div',{class:'progress'},h('span',{style:`width:${n/max*100}%`})))));
   const months=Array.from({length:6},(_,i)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-(5-i));return d.toISOString().slice(0,7);});
   const trend=h('div',{class:'chart-bars'},...months.map(m=>{const spent=data.transactions.filter(t=>t.date.startsWith(m)&&t.type==='expense').reduce((s,t)=>s+baseValue(t),0);const top=Math.max(1,...months.map(mm=>data.transactions.filter(t=>t.date.startsWith(mm)&&t.type==='expense').reduce((s,t)=>s+baseValue(t),0)));return h('div',{class:'chart-bar-wrap'},h('span',{class:'chart-bar-value'},spent?money(spent):'—'),h('div',{class:'chart-bar',style:`height:${Math.max(3,spent/top*100)}%`}),h('small',{},m.slice(5)));}));
-  const exportButton=Button({label:'Export backup (JSON)',variant:'tonal',icon:'download',onClick:()=>{
+  const exportButton=Button({label:'Export backup (JSON)',variant:'tonal',icon:'database',onClick:()=>{
     const blob=new Blob([JSON.stringify({version:1,exportedAt:new Date().toISOString(),...data},null,2)],{type:'application/json'});
     const url=URL.createObjectURL(blob);const a=h('a',{href:url,download:`spendly-backup-${today()}.json`});document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);
   }});
@@ -150,7 +150,7 @@ export function HomeScreen(){
   return h('div',{class:'screen'},h('div',{class:'greeting'},h('p',{class:'greeting__hello t-small'},'Your money, in one place'),h('h2',{class:'t-headline'},'Here’s your money at a glance')),
     Card({tone:'primary',className:'hero'},h('p',{class:'t-label'},'Net this month'),h('p',{class:'hero__amount'},money(income-expense)),Chip({label:data.baseCurrency+' · stored on this device',tone:'onCard'})),
     h('div',{class:'grid-2'},Card({tone:'secondary'},h('p',{class:'stat__label'},'Income'),h('p',{class:'stat__value'},money(income))),Card({tone:'tertiary'},h('p',{class:'stat__label'},'Spending'),h('p',{class:'stat__value'},money(expense)))),
-    panel(heading('Savings goals','target'),...data.goals.slice(0,3).map(g=>h('div',{},h('div',{class:'row row--between'},h('strong',{},g.name),h('span',{},Math.round(g.saved/g.target*100)+'%')),h('div',{class:'progress'},h('span',{style:`width:${Math.min(100,g.saved/g.target*100)}%`})))),data.goals.length?null:empty('Create a savings goal in Budgets.')),
-    panel(heading('Recent activity','clock'),...recent.map(t=>line(t.note||t.category,`${t.type==='income'?'+':'−'}${money(t.amount,t.currency)}`)),recent.length?null:empty('Your latest transactions will show here.'))
+    panel(heading('Savings goals','sparkle'),...data.goals.slice(0,3).map(g=>h('div',{},h('div',{class:'row row--between'},h('strong',{},g.name),h('span',{},Math.round(g.saved/g.target*100)+'%')),h('div',{class:'progress'},h('span',{style:`width:${Math.min(100,g.saved/g.target*100)}%`})))),data.goals.length?null:empty('Create a savings goal in Budgets.')),
+    panel(heading('Recent activity','receipt'),...recent.map(t=>line(t.note||t.category,`${t.type==='income'?'+':'−'}${money(t.amount,t.currency)}`)),recent.length?null:empty('Your latest transactions will show here.'))
   );
 }

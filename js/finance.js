@@ -32,37 +32,43 @@ function categoryOptions() { return CATEGORIES.map(c=>[c,c]); }
 function currencyOptions() { return CURRENCIES.map(c=>[c,c]); }
 function saveToast(message) { if(save()) showToast(message); }
 
-export function TransactionsScreen() {
-  const type=select([['expense','Expense'],['income','Income']], 'expense', 'type');
-  const amount=input('number',{name:'amount',min:'0.01',step:'0.01',required:true,placeholder:'0.00'});
-  const currency=select(currencyOptions(),data.baseCurrency,'currency');
-  const rate=input('number',{name:'rate',min:'0.000001',step:'any',value:'1',required:true});
-  const category=select(categoryOptions(),'Food','category');
-  const date=input('date',{name:'date',value:today(),required:true});
-  const note=input('text',{name:'note',maxlength:'100',placeholder:'What was it for?'});
-  const kid=select([['','Personal / family'],...data.kids.map(k=>[k.id,k.name])],'','kid');
-  const form=h('form',{class:'stack'});
-  form.append(field('Type',type),field('Amount',amount),field('Currency',currency),field(`Exchange rate (1 ${currency.value} = base currency)`,rate),field('Category',category),field('Date',date),field('Note',note),field('Pocket-money profile (optional)',kid),formButton('Save transaction'));
-  form.addEventListener('submit',e=>{
-    e.preventDefault();
-    // Read the controls directly rather than relying on FormData, which can
-    // be unreliable in embedded/mobile webviews with dynamically-built forms.
-    const n=Number(amount.value), fx=Number(rate.value);
-    if(!Number.isFinite(n)||n<=0||!Number.isFinite(fx)||fx<=0) return showToast('Enter a valid amount and exchange rate.',{tone:'error'});
-    data.transactions.unshift({id:id(),type:type.value,amount:n,currency:currency.value,rate:fx,baseAmount:n*fx,category:category.value,date:date.value,note:String(note.value||'').trim(),kidId:kid.value,createdAt:Date.now()});
-    saveToast('Transaction saved'); amount.value=''; note.value=''; renderList();
-  });
-  currency.addEventListener('change',()=>{rate.value=currency.value===data.baseCurrency?'1':'';});
+export function HistoryScreen() {
   const list=h('div',{class:'stack'});
-  function renderList(){
-    list.replaceChildren(...data.transactions.slice(0,100).map(t=>Card({variant:'outlined',className:'transaction-row'},
-      h('div',{class:'row row--between'},h('div',{},h('strong',{},t.note||t.category),h('p',{class:'t-small t-muted'},`${t.date} · ${t.category}${t.kidId?' · pocket money':''}`)),h('strong',{class:t.type==='income'?'positive':'negative'},`${t.type==='income'?'+':'−'}${money(t.amount,t.currency)}`)),
-      h('div',{class:'row row--between'},h('small',{class:'t-muted'},t.currency===data.baseCurrency?'':`≈ ${money(baseValue(t))} base`),Button({label:'Delete',variant:'danger',onClick:async()=>{if(await confirmDialog({title:'Delete transaction?',body:'This cannot be undone.',confirmLabel:'Delete',danger:true})){data.transactions=data.transactions.filter(x=>x.id!==t.id);saveToast('Transaction deleted');renderList();}}}))
+  const filter=select([['all','All activity'],['income','Income'],['expense','Expenses']],'all','filter');
+  function paint(){
+    const rows=data.transactions.filter(t=>filter.value==='all'||t.type===filter.value).slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.createdAt||0)-(a.createdAt||0));
+    list.replaceChildren(...rows.map(t=>Card({variant:'outlined',className:'transaction-row'},
+      h('div',{class:'row row--between'},
+        h('div',{},h('strong',{},t.note||t.category||'Transaction'),h('p',{class:'t-small t-muted'},`${t.date} · ${t.category||'Other'}`)),
+        h('strong',{class:t.type==='income'?'positive':'negative'},`${t.type==='income'?'+':'−'}${money(t.amount,t.currency)}`)
+      ),
+      h('div',{class:'row row--between'},h('small',{class:'t-muted'},t.currency===data.baseCurrency?'':`≈ ${money(baseValue(t))} base`),Button({label:'Delete',variant:'danger',onClick:async()=>{if(await confirmDialog({title:'Delete transaction?',body:'This cannot be undone.',confirmLabel:'Delete',danger:true})){data.transactions=data.transactions.filter(x=>x.id!==t.id);saveToast('Transaction deleted');paint();}}}))
     )));
-    if(!data.transactions.length) list.append(empty('Your transactions will appear here. Add your first income or expense above.'));
+    if(!rows.length)list.append(empty(data.transactions.length?'No activity matches this filter yet.':'Your activity will appear here after you add your first transaction.'));
   }
-  renderList();
-  return h('div',{class:'screen'},panel(heading('Add a transaction','receipt'),h('p',{class:'t-small t-muted'},`All amounts are converted using the rate you enter. Base currency: ${data.baseCurrency}.`),form),panel(heading('Recent activity','receipt'),list));
+  filter.addEventListener('change',paint);
+  return h('div',{class:'screen history-screen'},
+    h('section',{class:'page-intro'},h('p',{class:'home-eyebrow'},'YOUR MONEY STORY'),h('h2',{class:'home-title'},'Every little\nmove matters.'),h('p',{class:'t-muted'},'A clear timeline of income and spending.')),
+    panel(heading('Activity','receipt'),field('Show',filter),list));
+}
+
+export function SavingsScreen() {
+  const rows=currentMonthRows();
+  const income=rows.filter(t=>t.type==='income').reduce((s,t)=>s+baseValue(t),0);
+  const expense=rows.filter(t=>t.type==='expense').reduce((s,t)=>s+baseValue(t),0);
+  const saved=income-expense;
+  const goals=h('div',{class:'stack'});
+  if(data.goals.length){
+    goals.append(...data.goals.map(g=>{
+      const pct=Math.max(0,Math.min(100,g.saved/g.target*100));
+      return panel(h('div',{class:'row row--between'},h('strong',{},g.name),Chip({label:`${Math.round(pct)}% there`,tone:'secondary'})),line('Saved so far',money(g.saved)),line('Target',money(g.target)),h('div',{class:'progress'},h('span',{style:`width:${pct}%`})));
+    }));
+  } else goals.append(empty('Your savings goals will live here. You can create a goal from the savings planner soon.'));
+  const orb=h('div',{class:'savings-orbit','aria-hidden':'true'},h('span',{class:'savings-orbit__core'},'✦'),h('i',{}),h('b',{}));
+  return h('div',{class:'screen savings-screen'},
+    h('section',{class:'page-intro'},h('p',{class:'home-eyebrow'},'GROW AT YOUR OWN PACE'),h('h2',{class:'home-title'},'Small steps.\nBig possibilities.'),h('p',{class:'t-muted'},'Your progress is worth celebrating.')),
+    h('section',{class:'savings-hero'},orb,h('p',{class:'savings-hero__eyebrow'},'NET SAVED THIS MONTH'),h('p',{class:'savings-hero__amount'},money(saved)),h('div',{class:'savings-hero__stats'},h('div',{},h('small',{},'INCOME'),h('strong',{},money(income))),h('div',{},h('small',{},'SPENT'),h('strong',{},money(expense))))),
+    panel(heading('Your goals','sparkle'),goals));
 }
 
 export function BudgetsScreen() {
@@ -262,7 +268,10 @@ export function HomeScreen(){
     const cancel=h('button',{type:'button',class:'transaction-sheet__close','aria-label':'Close',onClick:closeSheet},'×');
     sheet.append(cancel);
   }
+  const addHandler=()=>openSheet();
+  window.addEventListener('spendly:add-transaction',addHandler);
   fab.addEventListener('click',()=>layer?closeSheet():openSheet());
-  screen.append(intro,overview,footnote,fab);
+  screen.append(intro,overview,footnote);
+  screen.destroy=()=>{window.removeEventListener('spendly:add-transaction',addHandler);closeSheet();};
   return screen;
 }

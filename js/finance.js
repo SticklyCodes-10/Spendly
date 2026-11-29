@@ -41,10 +41,15 @@ export function TransactionsScreen() {
   const date=input('date',{name:'date',value:today(),required:true});
   const note=input('text',{name:'note',maxlength:'100',placeholder:'What was it for?'});
   const kid=select([['','Personal / family'],...data.kids.map(k=>[k.id,k.name])],'','kid');
-  const form=formSubmit(h('form',{class:'stack'},field('Type',type),field('Amount',amount),field('Currency',currency),field(`Exchange rate (1 ${currency.value} = base currency)`,rate),field('Category',category),field('Date',date),field('Note',note),field('Pocket-money profile (optional)',kid),formButton('Save transaction')),fd=>{
-    const n=Number(fd.get('amount')), fx=Number(fd.get('rate'));
-    if(!(n>0)||!(fx>0)) return showToast('Enter a valid amount and exchange rate.',{tone:'error'});
-    data.transactions.unshift({id:id(),type:fd.get('type'),amount:n,currency:fd.get('currency'),rate:fx,baseAmount:n*fx,category:fd.get('category'),date:fd.get('date'),note:String(fd.get('note')||'').trim(),kidId:fd.get('kid'),createdAt:Date.now()});
+  const form=h('form',{class:'stack'});
+  form.append(field('Type',type),field('Amount',amount),field('Currency',currency),field(`Exchange rate (1 ${currency.value} = base currency)`,rate),field('Category',category),field('Date',date),field('Note',note),field('Pocket-money profile (optional)',kid),formButton('Save transaction'));
+  form.addEventListener('submit',e=>{
+    e.preventDefault();
+    // Read the controls directly rather than relying on FormData, which can
+    // be unreliable in embedded/mobile webviews with dynamically-built forms.
+    const n=Number(amount.value), fx=Number(rate.value);
+    if(!Number.isFinite(n)||n<=0||!Number.isFinite(fx)||fx<=0) return showToast('Enter a valid amount and exchange rate.',{tone:'error'});
+    data.transactions.unshift({id:id(),type:type.value,amount:n,currency:currency.value,rate:fx,baseAmount:n*fx,category:category.value,date:date.value,note:String(note.value||'').trim(),kidId:kid.value,createdAt:Date.now()});
     saveToast('Transaction saved'); amount.value=''; note.value=''; renderList();
   });
   currency.addEventListener('change',()=>{rate.value=currency.value===data.baseCurrency?'1':'';});

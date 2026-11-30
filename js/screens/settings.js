@@ -38,6 +38,61 @@ export function SettingsScreen() {
     h('p', { class: 'field__hint', style: null }, 'System follows your device’s light/dark setting.')
   );
 
+  /* ---- Currency ---- */
+  const currencies = ['USD','EUR','GBP','LKR','INR','AUD','CAD','SGD','AED','JPY','NZD','CHF'];
+  const financeKey = 'spendly.finance.v1';
+  let financeData = {};
+  try { financeData = JSON.parse(localStorage.getItem(financeKey) || '{}') || {}; } catch { financeData = {}; }
+  const currencySelect = h('select', {
+    class: 'input',
+    id: 'reporting-currency',
+    'aria-describedby': 'currency-hint',
+    onChange: async (event) => {
+      const nextCurrency = event.target.value;
+      let current = {};
+      try { current = JSON.parse(localStorage.getItem(financeKey) || '{}') || {}; } catch { current = {}; }
+      const previous = currencies.includes(current.baseCurrency) ? current.baseCurrency : 'USD';
+      if (nextCurrency === previous) return;
+      const converter = h('a', {
+        href: 'https://www.xe.com/currencyconverter/',
+        target: '_blank',
+        rel: 'noopener noreferrer'
+      }, 'XE Currency Converter');
+      const warning = h('span', {},
+        'Changing your reporting currency does not convert amounts already saved in Spendly. Before continuing, use ',
+        converter,
+        ' to convert your existing balances, goals and budgets, then update those amounts manually. Your transaction history will keep its saved numeric values.'
+      );
+      const confirmed = await confirmDialog({
+        title: 'Before changing currency',
+        body: warning,
+        confirmLabel: 'Change currency'
+      });
+      if (!confirmed) {
+        event.target.value = previous;
+        return;
+      }
+      try {
+        current.baseCurrency = nextCurrency;
+        localStorage.setItem(financeKey, JSON.stringify(current));
+        window.dispatchEvent(new Event('spendly:finance'));
+        showToast(`Reporting currency changed to ${nextCurrency}`);
+      } catch {
+        event.target.value = previous;
+        showToast('Currency could not be saved on this device.', { tone: 'error' });
+      }
+    }
+  }, ...currencies.map(code => h('option', { value: code, selected: code === (currencies.includes(financeData.baseCurrency) ? financeData.baseCurrency : 'USD') }, code)));
+  const currencyCard = Card(
+    { variant: 'elevated', label: 'Currency' },
+    CardHeader({ title: 'Currency', icon: 'wallet', tone: 'primary' }),
+    h('label', { class: 'field', for: 'reporting-currency' },
+      h('span', { class: 'field__label' }, 'Default reporting currency'),
+      currencySelect
+    ),
+    h('p', { class: 'field__hint', id: 'currency-hint' }, 'New users start with US dollars (USD). You can change this at any time; Spendly will warn you before switching.')
+  );
+
   /* ---- Profile ---- */
   const nameInput = h('input', {
     class: 'input',
@@ -152,7 +207,7 @@ export function SettingsScreen() {
     h('p', { class: 't-small t-muted' }, 'Spendly is not a bank. It never connects to accounts or cards, needs no login, and keeps everything on your device.')
   );
 
-  const el = h('div', { class: 'screen' }, appearance, profile, storageCard, dataCard, about);
+  const el = h('div', { class: 'screen' }, appearance, currencyCard, profile, storageCard, dataCard, about);
 
   /* ---- Live updates ---- */
   const paint = (s) => {

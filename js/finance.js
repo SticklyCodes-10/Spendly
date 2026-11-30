@@ -39,6 +39,8 @@ function read() {
   }
 }
 let data = read();
+// Keep the finance module in sync when Settings changes the reporting currency.
+window.addEventListener('spendly:finance', () => { data = read(); });
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); window.dispatchEvent(new Event('spendly:finance')); return true; } catch { showToast('Could not save on this device. Check storage space.', {tone:'error'}); return false; } };
 const money = (n, currency=data.baseCurrency) => new Intl.NumberFormat(undefined,{style:'currency',currency,maximumFractionDigits:2}).format(Number(n)||0);
 const field = (label, input) => h('label',{class:'field'},h('span',{class:'field__label'},label),input);

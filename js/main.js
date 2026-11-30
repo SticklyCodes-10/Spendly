@@ -14,6 +14,7 @@ import { showToast } from './ui/feedback.js';
 import { HomeScreen, SavingsScreen, HistoryScreen } from './finance.js';
 import { SettingsScreen } from './screens/settings.js';
 import { WelcomeScreen } from './screens/welcome.js';
+import { offerProductTour } from './ui/productTour.js';
 
 const SCREENS = { home: HomeScreen, savings: SavingsScreen, history: HistoryScreen, settings: SettingsScreen, welcome: WelcomeScreen };
 
@@ -125,6 +126,8 @@ async function init() {
     });
 
     registerServiceWorker();
+    window.addEventListener('spendly:offer-tour', () => offerProductTour());
+    window.addEventListener('spendly:finance', () => { /* currency changes are reflected on next render */ });
 
     // Never reveal a half-built screen. Keep the loader visible until routing is ready,
     // and guarantee enough time for the morphing loader to read as an intentional phase.

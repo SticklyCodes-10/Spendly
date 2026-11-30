@@ -250,3 +250,58 @@
 .savings-orbit i,.savings-orbit b { position:absolute; inset:0; border:1px solid color-mix(in srgb,var(--c-primary) 38%,transparent); border-radius:42% 58% 55% 45%; transform:rotate(35deg); }
 .savings-orbit b { transform:rotate(-35deg); border-color:color-mix(in srgb,var(--c-tertiary) 55%,transparent); }
 @media(prefers-reduced-motion:reduce) { .savings-hero::before { animation:none; } }
+
+
+/* ---------- Floating Material 3 Expressive navigation pill ---------- */
+.bottom-nav {
+  position:fixed;
+  left:50%;
+  bottom:calc(.7rem + var(--safe-bottom));
+  width:min(calc(100% - 1.5rem), 31rem);
+  min-height:4.65rem;
+  padding:.42rem .55rem;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:.18rem;
+  border:1px solid color-mix(in srgb,var(--c-outline-variant) 45%,transparent);
+  border-radius:2rem;
+  background:color-mix(in srgb,var(--c-surface-container) 88%,transparent);
+  backdrop-filter:blur(26px) saturate(1.35);
+  -webkit-backdrop-filter:blur(26px) saturate(1.35);
+  box-shadow:0 10px 34px rgb(var(--shadow-rgb) / .18), inset 0 1px 0 rgb(255 255 255 / .32);
+  transform:translateX(-50%);
+  animation:nav-pill-enter .65s var(--ease-spring) both;
+}
+.nav-item {
+  flex:1 1 0;
+  min-width:0;
+  min-height:3.75rem;
+  padding:.25rem .12rem;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:.18rem;
+  border-radius:1.4rem;
+  font-size:.68rem;
+  transition:color var(--dur-2) var(--ease-standard),transform var(--dur-3) var(--ease-spring);
+}
+.nav-item__pill { width:3.15rem;height:1.9rem; }
+.nav-item__label { line-height:1.1;white-space:nowrap; }
+.nav-item[aria-current="page"] .nav-item__pill::before { animation:nav-active-pop .48s var(--ease-spring) both; }
+.nav-add {
+  flex:0 0 3.55rem;
+  width:3.55rem;height:3.55rem;
+  margin:-.85rem .1rem 0;
+  border-radius:1.3rem 1.3rem 1.3rem .55rem;
+  box-shadow:0 6px 18px rgb(var(--shadow-rgb) / .22),inset 0 1px 0 rgb(255 255 255 / .22);
+}
+@keyframes nav-pill-enter { from { opacity:0; transform:translate(-50%,1.5rem) scale(.9); } to { opacity:1; transform:translate(-50%,0) scale(1); } }
+@keyframes nav-active-pop { 0% { transform:scaleX(.45) scaleY(.75); } 65% { transform:scaleX(1.08) scaleY(1.12); } 100% { transform:scale(1); } }
+@media(min-width:600px) {
+  .bottom-nav { bottom:calc(1.25rem + var(--safe-bottom)); width:min(calc(100% - 2rem),31rem); border-radius:2rem; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .bottom-nav { animation:none; }
+  .nav-item[aria-current="page"] .nav-item__pill::before { animation:none; }
+}

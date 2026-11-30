@@ -17,9 +17,14 @@
 </head>
 <body>
   <div id="app">
-    <div class="splash" role="status" aria-live="polite">
-      <div class="splash__mark" aria-hidden="true"></div>
-      <p class="splash__text">Spendly</p>
+    <div class="splash" role="status" aria-live="polite" aria-label="Starting Spendly">
+      <div class="splash__brand" aria-hidden="true">
+        <span class="splash__symbol">$</span>
+        <span class="splash__word"><span class="splash__initial">S</span>pendly</span>
+      </div>
+      <p class="sr-only">Starting Spendly</p>
+      <span class="splash__spark splash__spark--one" aria-hidden="true"></span>
+      <span class="splash__spark splash__spark--two" aria-hidden="true"></span>
     </div>
   </div>
   <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>

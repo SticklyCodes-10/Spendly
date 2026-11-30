@@ -91,9 +91,13 @@ function showFatalError(container) {
 async function init() {
   const container = document.getElementById('app');
   try {
+    // Keep the branded intro visible long enough for its mark-to-wordmark animation.
+    const [loadedPreferences] = await Promise.all([
+      loadPreferences(),
+      new Promise((resolve) => window.setTimeout(resolve, 1850))
+    ]);
+    const { preferences, status } = loadedPreferences;
     buildShell(container);
-
-    const { preferences, status } = await loadPreferences();
     appStore.setState({ preferences, storageStatus: status });
     initTheme(appStore);
 

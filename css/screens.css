@@ -348,3 +348,9 @@ select.input { appearance:auto; }
 @keyframes tour-fade { from { opacity:0; } to { opacity:1; } }
 @keyframes tour-card-in { from { opacity:0; transform:translateY(24px) scale(.92); } to { opacity:1; transform:none; } }
 @media(prefers-reduced-motion:reduce) { .onboarding--setup *, .tour-scrim, .tour-card, .tour-prompt, .tour-prompt__panel { animation:none!important; transition:none!important; } }
+
+/* Welcome setup choices */
+.welcome-choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}
+.welcome-choice-grid .btn{min-height:3.4rem;white-space:normal;line-height:1.2;padding:.55rem .75rem}
+@media(max-width:360px){.welcome-choice-grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.welcome-choice-grid .btn{transition:none}}

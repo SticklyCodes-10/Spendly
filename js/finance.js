@@ -11,8 +11,32 @@ const monthKey = (d=today()) => d.slice(0,7);
 const id = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 const blank = () => ({ transactions: [], budgets: [], goals: [], kids: [], baseCurrency: 'LKR', pocketEnabled: false });
 function read() {
-  try { return { ...blank(), ...JSON.parse(localStorage.getItem(KEY) || '{}') }; }
-  catch { return blank(); }
+  try {
+    const stored = JSON.parse(localStorage.getItem(KEY) || '{}');
+    if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return blank();
+    const result = { ...blank(), ...stored };
+    // Old or hand-edited local data should never make a screen crash.
+    for (const key of ['transactions', 'budgets', 'goals', 'kids']) {
+      result[key] = Array.isArray(result[key])
+        ? result[key].filter((item) => item && typeof item === 'object' && !Array.isArray(item))
+        : [];
+    }
+    result.baseCurrency = CURRENCIES.includes(result.baseCurrency) ? result.baseCurrency : 'LKR';
+    result.transactions = result.transactions.map((t, index) => ({
+      ...t,
+      id: t.id == null ? `legacy-${index}` : String(t.id),
+      date: typeof t.date === 'string' ? t.date : '',
+      createdAt: Number.isFinite(Number(t.createdAt)) ? Number(t.createdAt) : 0
+    }));
+    result.goals = result.goals.map((goal) => ({
+      ...goal,
+      target: Number.isFinite(Number(goal.target)) && Number(goal.target) > 0 ? Number(goal.target) : 1,
+      saved: Number.isFinite(Number(goal.saved)) && Number(goal.saved) >= 0 ? Number(goal.saved) : 0
+    }));
+    return result;
+  } catch {
+    return blank();
+  }
 }
 let data = read();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); window.dispatchEvent(new Event('spendly:finance')); return true; } catch { showToast('Could not save on this device. Check storage space.', {tone:'error'}); return false; } };
@@ -26,8 +50,11 @@ const empty = (text) => h('p',{class:'t-muted'},text);
 const line = (label,value) => h('div',{class:'list-row'},h('span',{class:'list-row__label'},label),h('strong',{class:'list-row__value'},value));
 const formButton = (label) => Button({label,type:'submit',block:true});
 function formSubmit(form, callback) { form.addEventListener('submit', async e=>{e.preventDefault(); await callback(new FormData(form));}); return form; }
-function currentMonthRows() { return data.transactions.filter(t=>typeof t.date === 'string' && t.date.startsWith(monthKey())); }
-function baseValue(t) { return Number(t.baseAmount ?? t.amount * (t.rate||1)); }
+function currentMonthRows() { return data.transactions.filter(t=>t && typeof t.date === 'string' && t.date.startsWith(monthKey())); }
+function baseValue(t) {
+  const value = Number(t.baseAmount ?? (Number(t.amount) * (Number(t.rate) || 1)));
+  return Number.isFinite(value) ? value : 0;
+}
 function categoryOptions() { return CATEGORIES.map(c=>[c,c]); }
 function currencyOptions() { return CURRENCIES.map(c=>[c,c]); }
 function saveToast(message) { if(save()) showToast(message); }
@@ -232,8 +259,25 @@ export function InsightsScreen(){
   if(over.length)recommendations.push(`You are over budget in ${over.map(b=>b.name).join(', ')}. Consider adjusting limits or spending.`);
   if(!recommendations.length)recommendations.push('Keep recording transactions. Spendly will surface useful patterns as your history grows.');
   const bars=h('div',{class:'stack'},...ranked.map(([cat,n])=>h('div',{class:'chart-row'},h('div',{class:'row row--between'},h('span',{},cat),h('strong',{},money(n))),h('div',{class:'progress'},h('span',{style:`width:${n/max*100}%`})))));
-  const months=Array.from({length:6},(_,i)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-(5-i));return d.toISOString().slice(0,7);});
-  const trend=h('div',{class:'chart-bars'},...months.map(m=>{const spent=data.transactions.filter(t=>t.date.startsWith(m)&&t.type==='expense').reduce((s,t)=>s+baseValue(t),0);const top=Math.max(1,...months.map(mm=>data.transactions.filter(t=>t.date.startsWith(mm)&&t.type==='expense').reduce((s,t)=>s+baseValue(t),0)));return h('div',{class:'chart-bar-wrap'},h('span',{class:'chart-bar-value'},spent?money(spent):'—'),h('div',{class:'chart-bar',style:`height:${Math.max(3,spent/top*100)}%`}),h('small',{},m.slice(5)));}));
+  // Build month keys in local time (to match transaction dates and the monthly totals).
+  const months=Array.from({length:6},(_,i)=>{
+    const d=new Date();
+    d.setDate(1);
+    d.setMonth(d.getMonth()-(5-i));
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+  });
+  const monthlySpend=months.map((m)=>data.transactions
+    .filter(t=>t && typeof t.date==='string' && t.date.startsWith(m) && t.type==='expense')
+    .reduce((sum,t)=>sum+baseValue(t),0));
+  const trendMax=Math.max(1,...monthlySpend);
+  const trend=h('div',{class:'chart-bars'},...months.map((m,index)=>{
+    const spent=monthlySpend[index];
+    return h('div',{class:'chart-bar-wrap'},
+      h('span',{class:'chart-bar-value'},spent?money(spent):'—'),
+      h('div',{class:'chart-bar',style:`height:${Math.max(3,spent/trendMax*100)}%`}),
+      h('small',{},m.slice(5))
+    );
+  }));
   const exportButton=Button({label:'Export backup (JSON)',variant:'tonal',icon:'database',onClick:()=>{
     const blob=new Blob([JSON.stringify({version:1,exportedAt:new Date().toISOString(),...data},null,2)],{type:'application/json'});
     const url=URL.createObjectURL(blob);const a=h('a',{href:url,download:`spendly-backup-${today()}.json`});document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);

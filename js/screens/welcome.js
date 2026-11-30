@@ -1,4 +1,4 @@
-// Welcome / onboarding: 3 steps. Final step lets the user pick a theme and (optionally) a name.
+// Animated first-run setup: collect only the preferences needed to make Spendly useful.
 import { h } from '../utils/dom.js';
 import { APP, NAME_MAX_LENGTH } from '../config.js';
 import { appStore } from '../core/appState.js';
@@ -9,115 +9,77 @@ import { Button, Segmented } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
 import { showToast } from '../ui/feedback.js';
 
+const CURRENCIES = ['USD','EUR','GBP','LKR','INR','AUD','CAD','SGD','AED','JPY','NZD','CHF'];
 const STEPS = [
-  { icon: 'wallet', tone: 'primary', title: APP.tagline, body: 'Spendly helps you understand where your money goes — at your own pace, in your own way.' },
-  { icon: 'lock', tone: 'secondary', title: 'Private by design', body: 'Everything stays on this device. No account, no bank connection, no cloud. You enter it, you own it.' },
-  { icon: 'sparkle', tone: 'tertiary', title: 'Make it yours', body: 'Pick a look and tell us what to call you. You can change both later in Settings.' }
+  { icon:'sparkle', tone:'primary', eyebrow:'WELCOME TO SPENDLY', title:'A fresh start for your money.', body:'Let’s set up a few essentials so your dashboard speaks your language.' },
+  { icon:'person', tone:'secondary', eyebrow:'YOUR PROFILE', title:'What should we call you?', body:'A name is optional. It helps make your Spendly experience feel like yours.' },
+  { icon:'wallet', tone:'tertiary', eyebrow:'YOUR CURRENCY', title:'Choose your money language.', body:'This is the currency used for new entries and your reporting totals. You can change it later in Settings.' },
+  { icon:'sun', tone:'primary', eyebrow:'YOUR LOOK', title:'Make yourself at home.', body:'Choose how Spendly should look. You can change this any time.' }
 ];
 
 export function WelcomeScreen() {
-  const root = h('div', { class: 'onboarding' });
-  const lastIndex = STEPS.length - 1;
-  let step = 0;
-  let name = appStore.getState().preferences.displayName;
-  let busy = false;
+  const root=h('div',{class:'onboarding onboarding--setup'});
+  let step=0, name=appStore.getState().preferences.displayName||'', currency='USD', busy=false;
+  try { const saved=JSON.parse(localStorage.getItem('spendly.finance.v1')||'{}'); if(CURRENCIES.includes(saved.baseCurrency)) currency=saved.baseCurrency; } catch {}
+  let theme=appStore.getState().preferences.theme||'system';
 
-  async function finish() {
-    if (busy) return;
-    const checked = validatePreference('displayName', name);
-    if (!checked.ok) {
-      const error = root.querySelector('#welcome-name-error');
-      const input = root.querySelector('#welcome-name');
-      if (error) error.textContent = checked.error;
-      input?.setAttribute('aria-invalid', 'true');
-      input?.focus();
-      return;
-    }
-    busy = true;
-    const nameResult = await updatePreference('displayName', checked.value);
-    const doneResult = await updatePreference('onboarded', true);
-    busy = false;
-    if (!nameResult.saved || !doneResult.saved) showToast('Your choices couldn’t be saved on this device.', { tone: 'error' });
+  async function finish(){
+    if(busy)return; busy=true;
+    const checked=validatePreference('displayName',name);
+    if(!checked.ok){busy=false;showToast(checked.error,{tone:'error'});return;}
+    const results=await Promise.all([
+      updatePreference('displayName',checked.value),
+      updatePreference('theme',theme),
+      updatePreference('onboarded',true)
+    ]);
+    try {
+      const key='spendly.finance.v1', data=JSON.parse(localStorage.getItem(key)||'{}');
+      data.baseCurrency=currency; localStorage.setItem(key,JSON.stringify(data));
+    } catch { showToast('Currency could not be saved on this device.',{tone:'error'}); }
+    busy=false;
+    if(results.some(r=>!r.saved))showToast('Some preferences could not be saved on this device.',{tone:'error'});
+    try { localStorage.removeItem('spendly.tour.seen'); } catch {}
     navigate('home');
+    window.setTimeout(()=>window.dispatchEvent(new Event('spendly:offer-tour')),450);
   }
 
-  function go(next, { focus = true } = {}) {
-    step = next;
-    render();
-    if (focus) root.querySelector('h1')?.focus();
-  }
-
-  function render() {
-    const data = STEPS[step];
-    const isLast = step === lastIndex;
-
-    const top = h(
-      'div',
-      { class: 'onboarding__top' },
-      h('div', { class: 'onboarding__brand' }, h('img', { src: 'assets/icon.svg', alt: '' }), 'Spendly'),
-      !isLast && Button({ label: 'Skip', variant: 'text', ariaLabel: 'Skip to final step', onClick: () => go(lastIndex) })
+  function render(){
+    const data=STEPS[step], isLast=step===STEPS.length-1;
+    const top=h('div',{class:'onboarding__top'},
+      h('div',{class:'onboarding__brand'},h('img',{src:'assets/icon.svg',alt:''}),'Spendly'),
+      h('span',{class:'onboarding__step-label'},`${step+1} / ${STEPS.length}`)
     );
-
-    const art = h(
-      'div',
-      { class: 'onboarding__art is-switching', 'aria-hidden': 'true' },
-      h('span', { class: 'onboarding__sat onboarding__sat--1' }),
-      h('span', { class: 'onboarding__sat onboarding__sat--2' }),
-      h('span', { class: 'onboarding__sat onboarding__sat--3' }),
-      h('div', { class: `blob blob--${data.tone} onboarding__blob` }, icon(data.icon))
+    const art=h('div',{class:'onboarding__art onboarding__art--animated','aria-hidden':'true'},
+      h('span',{class:'onboarding__sat onboarding__sat--1'}),
+      h('span',{class:'onboarding__sat onboarding__sat--2'}),
+      h('span',{class:'onboarding__sat onboarding__sat--3'}),
+      h('div',{class:`blob blob--${data.tone} onboarding__blob`},icon(data.icon))
     );
-
-    const content = h('div', { class: 'onboarding__content' }, h('h1', { class: 't-display', tabindex: '-1' }, data.title), h('p', { class: 't-body t-muted' }, data.body));
-
-    if (isLast) {
-      const themeControl = Segmented({
-        label: 'Theme',
-        value: appStore.getState().preferences.theme,
-        options: [
-          { value: 'light', label: 'Light', icon: 'sun' },
-          { value: 'dark', label: 'Dark', icon: 'moon' },
-          { value: 'system', label: 'System', icon: 'phone' }
-        ],
-        onChange: (value) => updatePreference('theme', value)
-      });
-      const input = h('input', {
-        class: 'input',
-        id: 'welcome-name',
-        type: 'text',
-        maxlength: NAME_MAX_LENGTH,
-        autocomplete: 'nickname',
-        placeholder: 'Your name (optional)',
-        value: name,
-        'aria-describedby': 'welcome-name-error',
-        onInput: (event) => {
-          name = event.target.value;
-          event.target.removeAttribute('aria-invalid');
-          const err = root.querySelector('#welcome-name-error');
-          if (err) err.textContent = '';
-        }
-      });
-      content.append(
-        h(
-          'div',
-          { class: 'onboarding__extra' },
-          themeControl,
-          h('div', { class: 'field' }, h('label', { class: 'field__label', for: 'welcome-name' }, 'What should we call you?'), input, h('p', { class: 'field__error', id: 'welcome-name-error', role: 'alert' }))
-        )
-      );
+    const content=h('div',{class:'onboarding__content'},
+      h('p',{class:'home-eyebrow'},data.eyebrow),
+      h('h1',{class:'t-display',tabindex:'-1'},data.title),
+      h('p',{class:'t-body t-muted'},data.body)
+    );
+    if(step===1){
+      const nameInput=h('input',{class:'input',id:'welcome-name',type:'text',maxlength:NAME_MAX_LENGTH,autocomplete:'nickname',placeholder:'Your name (optional)',value:name,onInput:e=>{name=e.target.value;}});
+      content.append(h('div',{class:'onboarding__extra'},h('label',{class:'field'},h('span',{class:'field__label'},'Your name'),nameInput)));
     }
-
-    const dots = h('div', { class: 'dots', 'aria-hidden': 'true' }, ...STEPS.map((_, i) => h('span', { class: `dot${i === step ? ' is-active' : ''}` })));
-    const actions = h(
-      'div',
-      { class: 'onboarding__actions' },
-      step > 0 && Button({ label: 'Back', variant: 'outlined', icon: 'arrowLeft', onClick: () => go(step - 1) }),
-      isLast ? Button({ label: 'Get started', iconEnd: 'check', onClick: finish }) : Button({ label: 'Next', iconEnd: 'arrowRight', onClick: () => go(step + 1) })
+    if(step===2){
+      const currencySelect=h('select',{class:'input',value:currency,onChange:e=>{currency=e.target.value;}},...CURRENCIES.map(code=>h('option',{value:code,selected:code===currency},code)));
+      content.append(h('div',{class:'onboarding__extra'},h('label',{class:'field'},h('span',{class:'field__label'},'Reporting currency'),currencySelect),h('p',{class:'field__hint'},'New users start with US dollars (USD). Changing currency later does not automatically convert old entries.')));
+    }
+    if(isLast){
+      const themes=Segmented({label:'Theme',value:theme,options:[{value:'light',label:'Light',icon:'sun'},{value:'dark',label:'Dark',icon:'moon'},{value:'system',label:'System',icon:'phone'}],onChange:value=>{theme=value;}});
+      content.append(h('div',{class:'onboarding__extra'},themes));
+    }
+    const dots=h('div',{class:'dots','aria-hidden':'true'},...STEPS.map((_,i)=>h('span',{class:`dot${i===step?' is-active':''}`})));
+    const actions=h('div',{class:'onboarding__actions'},
+      step>0&&Button({label:'Back',variant:'outlined',icon:'arrowLeft',onClick:()=>{step--;render();}}),
+      isLast?Button({label:'Finish setup',iconEnd:'check',onClick:finish}):Button({label:'Continue',iconEnd:'arrowRight',onClick:()=>{step++;render();}})
     );
-    const footer = h('div', { class: 'onboarding__footer' }, dots, h('p', { class: 'sr-only', role: 'status' }, `Step ${step + 1} of ${STEPS.length}`), actions);
-
-    root.replaceChildren(top, art, content, footer);
+    root.replaceChildren(top,art,content,h('div',{class:'onboarding__footer'},dots,h('p',{class:'sr-only',role:'status'},`Step ${step+1} of ${STEPS.length}`),actions));
+    root.classList.remove('is-step-entering'); void root.offsetWidth; root.classList.add('is-step-entering');
   }
-
   render();
   return root;
 }

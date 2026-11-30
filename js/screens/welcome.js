@@ -14,6 +14,8 @@ const STEPS = [
   { icon:'sparkle', tone:'primary', eyebrow:'WELCOME TO SPENDLY', title:'A fresh start for your money.', body:'Let’s set up a few essentials so your dashboard speaks your language.' },
   { icon:'person', tone:'secondary', eyebrow:'YOUR PROFILE', title:'What should we call you?', body:'A name is optional. It helps make your Spendly experience feel like yours.' },
   { icon:'wallet', tone:'tertiary', eyebrow:'YOUR CURRENCY', title:'Choose your money language.', body:'This is the currency used for new entries and your reporting totals. You can change it later in Settings.' },
+  { icon:'chart', tone:'secondary', eyebrow:'YOUR MONEY RHYTHM', title:'How often do you get paid?', body:'This helps Spendly shape useful reminders and summaries. You can skip this.' },
+  { icon:'target', tone:'tertiary', eyebrow:'YOUR PRIORITY', title:'What matters most right now?', body:'Choose what you want to focus on first. You can change direction whenever you like.' },
   { icon:'sun', tone:'primary', eyebrow:'YOUR LOOK', title:'Make yourself at home.', body:'Choose how Spendly should look. You can change this any time.' }
 ];
 
@@ -22,6 +24,7 @@ export function WelcomeScreen() {
   let step=0, name=appStore.getState().preferences.displayName||'', currency='USD', busy=false;
   try { const saved=JSON.parse(localStorage.getItem('spendly.finance.v1')||'{}'); if(CURRENCIES.includes(saved.baseCurrency)) currency=saved.baseCurrency; } catch {}
   let theme=appStore.getState().preferences.theme||'system';
+  let payFrequency='monthly', focus='save';
 
   async function finish(){
     if(busy)return; busy=true;
@@ -34,7 +37,7 @@ export function WelcomeScreen() {
     ]);
     try {
       const key='spendly.finance.v1', data=JSON.parse(localStorage.getItem(key)||'{}');
-      data.baseCurrency=currency; localStorage.setItem(key,JSON.stringify(data)); window.dispatchEvent(new Event('spendly:finance'));
+      data.baseCurrency=currency; data.payFrequency=payFrequency; data.primaryFocus=focus; localStorage.setItem(key,JSON.stringify(data)); window.dispatchEvent(new Event('spendly:finance'));
     } catch { showToast('Currency could not be saved on this device.',{tone:'error'}); }
     busy=false;
     if(results.some(r=>!r.saved))showToast('Some preferences could not be saved on this device.',{tone:'error'});
@@ -67,6 +70,14 @@ export function WelcomeScreen() {
     if(step===2){
       const currencySelect=h('select',{class:'input',value:currency,onChange:e=>{currency=e.target.value;}},...CURRENCIES.map(code=>h('option',{value:code,selected:code===currency},code)));
       content.append(h('div',{class:'onboarding__extra'},h('label',{class:'field'},h('span',{class:'field__label'},'Reporting currency'),currencySelect),h('p',{class:'field__hint'},'New users start with US dollars (USD). Changing currency later does not automatically convert old entries.')));
+    }
+    if(step===3){
+      const choices=[['weekly','Weekly'],['biweekly','Every 2 weeks'],['monthly','Monthly'],['irregular','It varies']];
+      content.append(h('div',{class:'onboarding__extra'},h('span',{class:'field__label'},'Pay frequency'),h('div',{class:'welcome-choice-grid'},...choices.map(([value,label])=>Button({label,variant:payFrequency===value?'filled':'outlined',onClick:()=>{payFrequency=value;render();}})))));
+    }
+    if(step===4){
+      const choices=[['save','Build savings'],['spend','Understand spending'],['budget','Stick to a budget'],['debt','Pay down debt']];
+      content.append(h('div',{class:'onboarding__extra'},h('span',{class:'field__label'},'My main focus'),h('div',{class:'welcome-choice-grid'},...choices.map(([value,label])=>Button({label,variant:focus===value?'filled':'outlined',onClick:()=>{focus=value;render();}})))));
     }
     if(isLast){
       const themes=Segmented({label:'Theme',value:theme,options:[{value:'light',label:'Light',icon:'sun'},{value:'dark',label:'Dark',icon:'moon'},{value:'system',label:'System',icon:'phone'}],onChange:value=>{theme=value;}});

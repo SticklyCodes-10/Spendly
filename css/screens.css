@@ -2,10 +2,13 @@
 
 /* ---------- Animated Material 3 Expressive splash ---------- */
 .splash {
-  position:relative; isolation:isolate; overflow:hidden; min-height:100dvh;
-  display:grid; place-content:center; justify-items:center;
+  position:fixed; z-index:1000; inset:0; isolation:isolate; overflow:hidden;
+  min-height:100dvh; display:grid; place-content:center; justify-items:center;
   background:var(--c-surface); color:var(--c-on-surface);
+  opacity:1; visibility:visible;
+  transition:opacity .42s var(--ease-standard),visibility .42s;
 }
+.splash.is-leaving { opacity:0; visibility:hidden; pointer-events:none; }
 .splash::before,.splash::after {
   content:""; position:absolute; z-index:-1; pointer-events:none;
   width:min(72vw,24rem); aspect-ratio:1; border-radius:42% 58% 62% 38% / 48% 42% 58% 52%;
@@ -16,7 +19,9 @@
 .splash__brand {
   position:relative; display:grid; place-items:center; min-width:13rem; min-height:8rem;
   font-family:var(--font-display); font-weight:900; letter-spacing:-.075em;
+  transition:opacity .32s var(--ease-standard),transform .48s var(--ease-spring);
 }
+.splash.is-loading .splash__brand { opacity:0; transform:translateY(-.8rem) scale(.82); pointer-events:none; }
 .splash__symbol {
   position:absolute; display:grid; place-items:center; width:5.25rem; height:5.25rem;
   border-radius:38% 62% 48% 52% / 48% 42% 58% 52%;
@@ -37,6 +42,43 @@
 }
 .splash__spark--one { margin:-5.3rem 0 0 5.8rem; }
 .splash__spark--two { margin:4.6rem 0 0 -6rem; width:.48rem; height:.48rem; background:var(--c-secondary); animation-delay:.62s; }
+.splash__loading {
+  position:absolute; display:grid; place-items:center; width:13rem; height:12rem;
+  opacity:0; transform:translateY(.8rem) scale(.84);
+  transition:opacity .38s var(--ease-standard),transform .55s var(--ease-spring);
+}
+.splash.is-loading .splash__loading { opacity:1; transform:translateY(0) scale(1); }
+.splash__loader-shape {
+  position:absolute; width:5.2rem; height:5.2rem; border-radius:42% 58% 62% 38% / 48% 42% 58% 52%;
+  box-shadow:var(--shadow-2);
+}
+.splash__loader-shape--back {
+  background:var(--c-tertiary-container); animation:splash-loader-back 2.1s var(--ease-spring) infinite alternate;
+}
+.splash__loader-shape--front {
+  background:var(--c-primary-container); animation:splash-loader-front 1.65s var(--ease-spring) infinite alternate;
+}
+.splash__loader-dot {
+  position:absolute; width:.8rem; height:.8rem; border-radius:50%;
+  background:var(--c-on-primary-container); animation:splash-loader-dot 1.1s ease-in-out infinite alternate;
+}
+.splash__loading-label {
+  position:absolute; top:9rem; color:var(--c-on-surface-variant);
+  font:700 .78rem/1 var(--font-display); letter-spacing:.035em;
+}
+@keyframes splash-loader-front {
+  0% { transform:translate(-.8rem,.1rem) rotate(-25deg) scale(.9); border-radius:42% 58% 62% 38% / 48% 42% 58% 52%; }
+  50% { transform:translate(.65rem,-.25rem) rotate(65deg) scale(1.08); border-radius:60% 40% 38% 62% / 42% 58% 42% 58%; }
+  100% { transform:translate(-.25rem,.45rem) rotate(145deg) scale(.96); border-radius:35% 65% 55% 45% / 58% 42% 60% 40%; }
+}
+@keyframes splash-loader-back {
+  from { transform:translate(.85rem,-.45rem) rotate(20deg) scale(.82); border-radius:60% 40% 55% 45% / 50% 60% 40% 50%; }
+  to { transform:translate(-.7rem,.35rem) rotate(-95deg) scale(1.08); border-radius:38% 62% 45% 55% / 60% 40% 55% 45%; }
+}
+@keyframes splash-loader-dot {
+  from { transform:scale(.7); opacity:.5; }
+  to { transform:scale(1.25); opacity:1; }
+}
 @keyframes splash-symbol {
   0% { opacity:0; transform:scale(.35) rotate(-24deg); border-radius:50%; }
   55% { opacity:1; transform:scale(1.12) rotate(8deg); border-radius:42% 58% 62% 38% / 48% 42% 58% 52%; }
@@ -58,9 +100,13 @@
   to { opacity:.58; transform:scale(1) rotate(0); }
 }
 @media(prefers-reduced-motion:reduce) {
-  .splash::before,.splash::after,.splash__symbol,.splash__word,.splash__spark { animation:none; }
+  .splash::before,.splash::after,.splash__symbol,.splash__word,.splash__spark,
+  .splash__loader-shape,.splash__loader-dot { animation:none; }
   .splash__word { opacity:1; transform:none; }
   .splash__symbol,.splash__spark { display:none; }
+  .splash.is-loading .splash__loading { opacity:1; transform:none; }
+  .splash__loader-shape--front { transform:rotate(20deg); }
+  .splash__loader-shape--back { transform:rotate(-20deg); }
 }
 
 /* ---------- Shell ---------- */

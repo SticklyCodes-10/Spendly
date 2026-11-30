@@ -26,7 +26,8 @@ function buildShell(container) {
   shell.nav = BottomNav({ routes: ROUTES });
   shell.nav.hidden = false;
   shell.root = h('div', { class: 'shell' }, shell.header, shell.banners, shell.main, shell.nav);
-  container.replaceChildren(shell.root);
+  // Keep the splash overlay in place until the first route is fully rendered.
+  container.append(shell.root);
 }
 
 function renderHeader(routeId) {
@@ -90,13 +91,13 @@ function showFatalError(container) {
 
 async function init() {
   const container = document.getElementById('app');
+  const splash = container.querySelector('.splash');
+  const startedAt = performance.now();
+  // The wordmark plays first; the expressive loader takes over while app state is prepared.
+  const loadingStage = window.setTimeout(() => splash?.classList.add('is-loading'), 1550);
   try {
-    // Keep the branded intro visible long enough for its mark-to-wordmark animation.
-    const [loadedPreferences] = await Promise.all([
-      loadPreferences(),
-      new Promise((resolve) => window.setTimeout(resolve, 1850))
-    ]);
-    const { preferences, status } = loadedPreferences;
+    await document.fonts?.ready;
+    const { preferences, status } = await loadPreferences();
     buildShell(container);
     appStore.setState({ preferences, storageStatus: status });
     initTheme(appStore);
@@ -124,6 +125,16 @@ async function init() {
     });
 
     registerServiceWorker();
+
+    // Never reveal a half-built screen. Keep the loader visible until routing is ready,
+    // and guarantee enough time for the morphing loader to read as an intentional phase.
+    await new Promise((resolve) => window.setTimeout(
+      resolve,
+      Math.max(0, 2300 - (performance.now() - startedAt))
+    ));
+    window.clearTimeout(loadingStage);
+    splash?.classList.add('is-leaving');
+    window.setTimeout(() => splash?.remove(), 420);
   } catch (error) {
     console.error('Startup failed:', error?.message);
     showFatalError(container);

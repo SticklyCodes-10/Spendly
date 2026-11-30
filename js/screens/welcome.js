@@ -34,7 +34,7 @@ export function WelcomeScreen() {
     ]);
     try {
       const key='spendly.finance.v1', data=JSON.parse(localStorage.getItem(key)||'{}');
-      data.baseCurrency=currency; localStorage.setItem(key,JSON.stringify(data));
+      data.baseCurrency=currency; localStorage.setItem(key,JSON.stringify(data)); window.dispatchEvent(new Event('spendly:finance'));
     } catch { showToast('Currency could not be saved on this device.',{tone:'error'}); }
     busy=false;
     if(results.some(r=>!r.saved))showToast('Some preferences could not be saved on this device.',{tone:'error'});

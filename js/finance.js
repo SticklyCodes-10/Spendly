@@ -40,60 +40,107 @@ function commitChange(change, message) {
 }
 
 export function HistoryScreen() {
-  const list=h('div',{class:'stack'});
-  const filter=select([['all','All activity'],['income','Income'],['expense','Expenses']],'all','filter');
-  function paint(){
-    const rows=data.transactions.filter(t=>filter.value==='all'||t.type===filter.value).slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.createdAt||0)-(a.createdAt||0));
-    list.replaceChildren(...rows.map(t=>Card({variant:'outlined',className:'transaction-row'},
-      h('div',{class:'row row--between'},
-        h('div',{},h('strong',{},t.note||t.category||'Transaction'),h('p',{class:'t-small t-muted'},`${t.date} · ${t.category||'Other'}`)),
-        h('strong',{class:t.type==='income'?'positive':'negative'},`${t.type==='income'?'+':'−'}${money(t.amount,t.currency)}`)
-      ),
-      h('div',{class:'row row--between'},h('small',{class:'t-muted'},t.currency===data.baseCurrency?'':`≈ ${money(baseValue(t))} base`),Button({label:'Delete',variant:'danger',onClick:async()=>{if(await confirmDialog({title:'Delete transaction?',body:'This cannot be undone.',confirmLabel:'Delete',danger:true})){if(commitChange(()=>{data.transactions=data.transactions.filter(x=>x.id!==t.id);},'Transaction deleted'))paint();}}}))
-    )));
-    if(!rows.length)list.append(empty(data.transactions.length?'No activity matches this filter yet.':'Your activity will appear here after you add your first transaction.'));
+  const screen=h('div',{class:'screen history-screen'});
+  const intro=h('section',{class:'page-intro'},h('p',{class:'home-eyebrow'},'YOUR MONEY STORY'),h('h2',{class:'home-title'},'Where it comes\nand where it goes.'),h('p',{class:'t-muted'},'Choose a stream to explore your transactions.'));
+  const makeTile=(type,label,arrow)=>{
+    const rows=data.transactions.filter(t=>t.type===type).slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.createdAt||0)-(a.createdAt||0));
+    const tile=h('button',{type:'button',class:`history-tile history-tile--${type}`,'aria-label':`Open ${label.toLowerCase()} transactions`,onClick:()=>openLedger(type,label)});
+    tile.append(h('span',{},label),h('span',{class:'history-tile__arrow','aria-hidden':'true'},arrow));
+    tile.addEventListener('click',()=>{});
+    return tile;
+  };
+  function openLedger(type,label){
+    const rows=data.transactions.filter(t=>t.type===type).slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.createdAt||0)-(a.createdAt||0));
+    let total=rows.length?baseValue(rows[0]):0;
+    const counted=new Set(rows.length?[rows[0].id]:[]);
+    const overlay=h('section',{class:`ledger-fullscreen ledger-fullscreen--${type}`,'aria-label':`${label} transactions`});
+    const top=h('header',{class:'ledger-header'},h('div',{},h('p',{class:'home-eyebrow'},'TRANSACTION TOTAL'),h('h2',{class:'ledger-title'},label)),h('button',{type:'button',class:'ledger-close','aria-label':'Close transactions',onClick:close},'×'));
+    const counter=h('p',{class:'ledger-counter','aria-live':'polite'},money(total));
+    const hint=h('p',{class:'ledger-hint'},rows.length?'Scroll down to add each transaction to the running total.':'Your transactions will appear here.');
+    const scroller=h('div',{class:'ledger-scroll'});
+    const list=h('div',{class:'ledger-list'});
+    function updateCounter(){counter.textContent=money(total);counter.classList.remove('is-counting');void counter.offsetWidth;counter.classList.add('is-counting');}
+    function onScroll(){
+      let changed=false;
+      for(const row of list.children){
+        const txId=row.dataset.transactionId;
+        if(!counted.has(txId)&&row.offsetTop+row.offsetHeight<=scroller.scrollTop+8){
+          const tx=rows.find(t=>t.id===txId);
+          if(tx){total+=baseValue(tx);counted.add(txId);changed=true;}
+        }
+      }
+      if(changed)updateCounter();
+    }
+    rows.forEach((t,index)=>{
+      const row=h('article',{class:'ledger-transaction','data-transaction-id':t.id},
+        h('div',{class:'ledger-transaction__copy'},h('strong',{},t.note||t.category||'Transaction'),h('small',{},`${t.date||'Undated'} · ${t.category||'Other'}`)),
+        h('strong',{class:'ledger-transaction__amount'},money(baseValue(t)))
+      );
+      if(index===0)row.classList.add('is-counted-first');
+      list.append(row);
+    });
+    if(!rows.length)list.append(empty(`No ${label.toLowerCase()} transactions yet.`));
+    scroller.addEventListener('scroll',onScroll,{passive:true});
+    scroller.append(list);
+    overlay.append(top,counter,hint,scroller);
+    function close(){scroller.removeEventListener('scroll',onScroll);overlay.classList.remove('is-visible');document.removeEventListener('keydown',onKey);window.setTimeout(()=>overlay.remove(),220);}
+    const onKey=e=>{if(e.key==='Escape')close();};
+    document.addEventListener('keydown',onKey);
+    document.body.append(overlay);
+    requestAnimationFrame(()=>overlay.classList.add('is-visible'));
+    updateCounter();
   }
-  filter.addEventListener('change',paint);
-  return h('div',{class:'screen history-screen'},
-    h('section',{class:'page-intro'},h('p',{class:'home-eyebrow'},'YOUR MONEY STORY'),h('h2',{class:'home-title'},'Every little\nmove matters.'),h('p',{class:'t-muted'},'A clear timeline of income and spending.')),
-    panel(heading('Activity','receipt'),field('Show',filter),list));
+  screen.append(intro,h('div',{class:'history-tiles'},makeTile('income','Income','→'),makeTile('expense','Expense','→')));
+  return screen;
 }
 
 export function SavingsScreen() {
-  const rows=currentMonthRows();
-  const income=rows.filter(t=>t.type==='income').reduce((s,t)=>s+baseValue(t),0);
-  const expense=rows.filter(t=>t.type==='expense').reduce((s,t)=>s+baseValue(t),0);
-  const saved=income-expense;
   const goalName=input('text',{required:true,maxlength:'60',placeholder:'e.g. A little getaway'});
   const target=input('number',{min:'0.01',step:'any',required:true,placeholder:'Target amount'});
   const initial=input('number',{min:'0',step:'any',value:'0'});
-  const goalForm=h('form',{class:'stack savings-goal-form'});
-  goalForm.append(field('What are you saving for?',goalName),field(`Your target (${data.baseCurrency})`,target),field('Already saved',initial),Button({label:'Create savings goal',type:'submit',block:true}));
-  const goals=h('div',{class:'stack'});
+  const goalIcon=select([['✦','Star'],['✈','Travel'],['⌂','Home'],['▣','Tech'],['♡','For me'],['☀','Experience'],['♧','Other']],'✦','icon');
+  const goalColor=select([['#6750a4','Violet'],['#006b5f','Teal'],['#a34b00','Amber'],['#315da8','Blue'],['#a13d65','Rose']], '#6750a4','color');
+  const targetDate=input('date',{});
+  const note=input('text',{maxlength:'100',placeholder:'A little note (optional)'});
+  const goalForm=h('form',{class:'stack goal-create-form'});
+  goalForm.append(field('Name your goal',goalName),field(`Target amount (${data.baseCurrency})`,target),field('Already saved',initial),field('Choose an icon',goalIcon),field('Choose a colour',goalColor),field('Target date (optional)',targetDate),field('Personal note (optional)',note),Button({label:'Create my goal',type:'submit',block:true}));
+  const goals=h('div',{class:'goals-grid'});
   function paintGoals(){
     goals.replaceChildren(...data.goals.map(g=>{
       const pct=Math.max(0,Math.min(100,g.saved/g.target*100));
-      const contribution=input('number',{min:'0.01',step:'any',placeholder:'Add to your goal'});
-      const contributionForm=h('form',{class:'row',onSubmit:e=>{e.preventDefault();const n=Number(contribution.value);if(!Number.isFinite(n)||n<=0)return showToast('Enter a positive contribution.',{tone:'error'});if(commitChange(()=>{g.saved+=n;},'Savings progress updated'))paintGoals();}});
+      const contribution=input('number',{min:'0.01',step:'any',placeholder:'Add contribution','aria-label':`Contribution to ${g.name}`});
+      const contributionForm=h('form',{class:'row goal-contribution',onSubmit:e=>{e.preventDefault();const n=Number(contribution.value);if(!Number.isFinite(n)||n<=0)return showToast('Enter a positive contribution.',{tone:'error'});if(commitChange(()=>{g.saved+=n;},'Goal progress updated'))paintGoals();}});
       contributionForm.append(contribution,Button({label:'Add',variant:'tonal',type:'submit'}));
-      return panel(h('div',{class:'row row--between'},h('strong',{},g.name),Chip({label:`${Math.round(pct)}% there`,tone:'secondary'})),line('Saved so far',money(g.saved)),line('Target',money(g.target)),h('div',{class:'progress'},h('span',{style:`width:${pct}%`})),contributionForm,Button({label:'Remove goal',variant:'danger',onClick:async()=>{if(await confirmDialog({title:'Remove savings goal?',body:'Your saved transaction history will not be changed.',confirmLabel:'Remove',danger:true})){if(commitChange(()=>{data.goals=data.goals.filter(x=>x.id!==g.id);},'Goal removed'))paintGoals();}}}));
+      const details=[g.targetDate?line('Target date',g.targetDate):null,g.note?h('p',{class:'goal-card__note'},g.note):null].filter(Boolean);
+      return h('article',{class:'goal-card',style:`--goal-accent:${g.color||'#6750a4'}`},
+        h('div',{class:'goal-card__top'},h('span',{class:'goal-card__icon','aria-hidden':'true'},g.icon||'✦'),Chip({label:`${Math.round(pct)}% complete`,tone:'secondary'})),
+        h('h3',{class:'goal-card__name'},g.name),
+        h('p',{class:'goal-card__saved'},money(g.saved)),
+        h('p',{class:'goal-card__target'},`of ${money(g.target)}`),
+        h('div',{class:'progress'},h('span',{style:`width:${pct}%;background:var(--goal-accent)`})),
+        ...details,contributionForm,
+        Button({label:'Delete goal',variant:'danger',onClick:async()=>{if(await confirmDialog({title:'Delete this goal?',body:'Your transactions will not be changed.',confirmLabel:'Delete',danger:true})&&commitChange(()=>{data.goals=data.goals.filter(x=>x.id!==g.id);},'Goal deleted'))paintGoals();}})
+      );
     }));
-    if(!data.goals.length)goals.append(empty('Start with something small. Give your next goal a name and a target.'));
+    if(!data.goals.length)goals.append(empty('Your next big thing starts with a small goal. Create one above.'));
   }
   goalForm.addEventListener('submit',e=>{
     e.preventDefault();
     const t=Number(target.value),s=Number(initial.value),name=String(goalName.value||'').trim();
     if(!name||!Number.isFinite(t)||t<=0||!Number.isFinite(s)||s<0)return showToast('Check the goal name and amounts.',{tone:'error'});
-    if(!commitChange(()=>data.goals.push({id:id(),name,target:t,saved:s,createdAt:today()}),'Savings goal created'))return;
-    goalName.value='';target.value='';initial.value='0';paintGoals();
+    if(!commitChange(()=>data.goals.push({id:id(),name,target:t,saved:s,icon:goalIcon.value,color:goalColor.value,targetDate:targetDate.value,note:String(note.value||'').trim(),createdAt:today()}),'Goal created'))return;
+    goalName.value='';target.value='';initial.value='0';targetDate.value='';note.value='';paintGoals();
   });
   paintGoals();
-  const orb=h('div',{class:'savings-orbit','aria-hidden':'true'},h('span',{class:'savings-orbit__core'},'✦'),h('i',{}),h('b',{}));
-  return h('div',{class:'screen savings-screen'},
-    h('section',{class:'page-intro'},h('p',{class:'home-eyebrow'},'GROW AT YOUR OWN PACE'),h('h2',{class:'home-title'},'Small steps.\nBig possibilities.'),h('p',{class:'t-muted'},'Your progress is worth celebrating.')),
-    h('section',{class:'savings-hero'},orb,h('p',{class:'savings-hero__eyebrow'},'NET SAVED THIS MONTH'),h('p',{class:'savings-hero__amount'},money(saved)),h('div',{class:'savings-hero__stats'},h('div',{},h('small',{},'INCOME'),h('strong',{},money(income))),h('div',{},h('small',{},'SPENT'),h('strong',{},money(expense))))),
+  const rows=currentMonthRows();
+  const income=rows.filter(t=>t.type==='income').reduce((s,t)=>s+baseValue(t),0);
+  const expense=rows.filter(t=>t.type==='expense').reduce((s,t)=>s+baseValue(t),0);
+  return h('div',{class:'screen goals-screen'},
+    h('section',{class:'page-intro'},h('p',{class:'home-eyebrow'},'GROW AT YOUR OWN PACE'),h('h2',{class:'home-title'},'Make room for\nwhat matters.'),h('p',{class:'t-muted'},'Every goal gets its own look, details and progress.')),
+    h('section',{class:'goals-summary'},h('div',{},h('small',{},'THIS MONTH'),h('strong',{},money(income-expense))),h('div',{},h('small',{},'INCOME'),h('strong',{},money(income))),h('div',{},h('small',{},'SPENT'),h('strong',{},money(expense)))),
     panel(heading('Create a goal','sparkle'),goalForm),
-    panel(heading('Your goals','wallet'),goals));
+    h('section',{class:'goals-section'},h('div',{class:'row row--between'},h('h2',{class:'section-title'},'Your goals'),Chip({label:String(data.goals.length),tone:'secondary'})),goals)
+  );
 }
 
 export function BudgetsScreen() {

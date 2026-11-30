@@ -46,7 +46,6 @@ export function HistoryScreen() {
     const rows=data.transactions.filter(t=>t.type===type).slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.createdAt||0)-(a.createdAt||0));
     const tile=h('button',{type:'button',class:`history-tile history-tile--${type}`,'aria-label':`Open ${label.toLowerCase()} transactions`,onClick:()=>openLedger(type,label)});
     tile.append(h('span',{},label),h('span',{class:'history-tile__arrow','aria-hidden':'true'},arrow));
-    tile.addEventListener('click',()=>{});
     return tile;
   };
   function openLedger(type,label){
@@ -64,7 +63,7 @@ export function HistoryScreen() {
       let changed=false;
       for(const row of list.children){
         const txId=row.dataset.transactionId;
-        if(!counted.has(txId)&&row.offsetTop+row.offsetHeight<=scroller.scrollTop+8){
+        if(!counted.has(txId)&&row.getBoundingClientRect().bottom<=scroller.getBoundingClientRect().top+8){
           const tx=rows.find(t=>t.id===txId);
           if(tx){total+=baseValue(tx);counted.add(txId);changed=true;}
         }

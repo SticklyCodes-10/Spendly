@@ -315,3 +315,36 @@ select.input { appearance:auto; }
 @keyframes ledger-count { 0%{transform:scale(.97);opacity:.65} 65%{transform:scale(1.025)} 100%{transform:scale(1);opacity:1} }
 @media(min-width:600px) { .goals-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .history-tiles { grid-template-columns:1fr 1fr; } .ledger-fullscreen { padding-left:max(1.5rem,calc((100vw - 42rem)/2)); padding-right:max(1.5rem,calc((100vw - 42rem)/2)); } }
 @media(prefers-reduced-motion:reduce) { .history-tile,.ledger-fullscreen,.ledger-counter { transition:none; animation:none; } }
+
+
+/* ---------- Animated onboarding setup ---------- */
+.onboarding--setup { min-height:calc(100dvh - 2rem); }
+.onboarding--setup .onboarding__art { animation:onboarding-art-in .75s var(--ease-spring) both; }
+.onboarding--setup .onboarding__content { animation:onboarding-copy-in .55s var(--ease-spring) both; }
+.onboarding--setup .onboarding__step-label { padding:.45rem .8rem; border-radius:var(--radius-full); background:var(--c-secondary-container); color:var(--c-on-secondary-container); font-size:.75rem; font-weight:800; }
+.onboarding--setup .onboarding__extra { display:grid; gap:1rem; margin-top:1.4rem; animation:onboarding-copy-in .6s var(--ease-spring) .08s both; }
+.onboarding--setup .onboarding__blob { animation:blob-morph 6s ease-in-out infinite alternate, onboarding-blob-in .8s var(--ease-spring) both; }
+.onboarding--setup.is-step-entering .onboarding__content { animation:onboarding-copy-in .45s var(--ease-spring) both; }
+@keyframes onboarding-art-in { from { opacity:0; transform:translateY(18px) scale(.88) rotate(-5deg); } to { opacity:1; transform:none; } }
+@keyframes onboarding-copy-in { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:none; } }
+@keyframes onboarding-blob-in { 0% { transform:scale(.55) rotate(-18deg); } 70% { transform:scale(1.08) rotate(7deg); } 100% { transform:scale(1) rotate(0); } }
+
+/* Product tour spotlight and expressive coach mark */
+.tour-scrim { position:fixed; inset:0; z-index:200; background:rgb(12 12 18 / .62); animation:tour-fade .25s ease both; }
+.tour-spotlight { position:fixed; z-index:201; border-radius:1.25rem; box-shadow:0 0 0 9999px rgb(12 12 18 / .62),0 0 0 4px var(--c-tertiary); pointer-events:none; transition:all .35s var(--ease-spring); }
+.tour-card { position:fixed; z-index:202; left:1rem; right:1rem; bottom:calc(var(--nav-height) + var(--safe-bottom) + 1rem); max-width:28rem; margin:auto; padding:1.25rem; border-radius:2rem 2rem .8rem 2rem; background:var(--c-surface-container-high); color:var(--c-on-surface); box-shadow:var(--shadow-3); animation:tour-card-in .42s var(--ease-spring) both; }
+.tour-card__top { display:flex; align-items:center; justify-content:space-between; gap:.7rem; margin-bottom:.65rem; }
+.tour-card__count { color:var(--c-primary); font-size:.72rem; font-weight:850; letter-spacing:.1em; }
+.tour-card h2 { margin:0 0 .4rem; font:850 1.35rem var(--font-display); }
+.tour-card p { margin:0 0 1rem; color:var(--c-on-surface-variant); font-size:.9rem; line-height:1.5; }
+.tour-card__actions { display:flex; justify-content:flex-end; gap:.5rem; }
+.tour-card__actions .btn { min-width:6rem; }
+.tour-prompt { position:fixed; z-index:205; inset:0; display:grid; place-items:center; padding:1.25rem; background:rgb(12 12 18 / .64); animation:tour-fade .25s ease both; }
+.tour-prompt__panel { width:min(100%,26rem); padding:1.6rem; border-radius:2.2rem 2.2rem .9rem 2.2rem; text-align:center; background:var(--c-surface-container-high); color:var(--c-on-surface); box-shadow:var(--shadow-3); animation:tour-card-in .45s var(--ease-spring) both; }
+.tour-prompt__art { display:grid; place-items:center; width:5.5rem; height:5.5rem; margin:0 auto 1rem; border-radius:38% 62% 48% 52%; background:var(--c-tertiary-container); color:var(--c-on-tertiary-container); animation:blob-morph 5s ease-in-out infinite alternate; }
+.tour-prompt__panel h2 { font:850 1.65rem var(--font-display); margin:0 0 .5rem; }
+.tour-prompt__panel p { color:var(--c-on-surface-variant); margin:0 0 1.2rem; }
+.tour-prompt__actions { display:flex; gap:.6rem; justify-content:center; flex-wrap:wrap; }
+@keyframes tour-fade { from { opacity:0; } to { opacity:1; } }
+@keyframes tour-card-in { from { opacity:0; transform:translateY(24px) scale(.92); } to { opacity:1; transform:none; } }
+@media(prefers-reduced-motion:reduce) { .onboarding--setup *, .tour-scrim, .tour-card, .tour-prompt, .tour-prompt__panel { animation:none!important; transition:none!important; } }

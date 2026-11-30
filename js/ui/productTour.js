@@ -10,7 +10,8 @@ const STEPS=[
  {selector:'.nav-item[data-route="history"]',title:'History',body:'Explore your income and expenses, with a dedicated ledger for each.'},
  {selector:'.nav-item[data-route="settings"]',title:'Settings',body:'Change your theme and currency, update your profile, and manage app preferences.'}
 ];
-let active=false;\nlet resizeHandler=null;
+let active=false;
+let resizeHandler=null;
 export function offerProductTour(){
   if(active)return;
   try { if(localStorage.getItem('spendly.tour.seen')==='1')return; } catch {}
@@ -44,7 +45,10 @@ export function offerProductTour(){
         h('h2',{id:'tour-title'},step.title),h('p',{},step.body),
         h('div',{class:'tour-card__actions'},Button({label:index===STEPS.length-1?'Finish':'Next',onClick:()=>runStep(index+1)}))
       );
-      document.body.append(scrim,spotlight,card);\n      if(resizeHandler)window.removeEventListener('resize',resizeHandler);\n      resizeHandler=()=>{const r=target.getBoundingClientRect();spotlight.style.cssText=`top:${r.top-5}px;left:${r.left-5}px;width:${r.width+10}px;height:${r.height+10}px`;};\n      window.addEventListener('resize',resizeHandler);
+      document.body.append(scrim,spotlight,card);
+      if(resizeHandler)window.removeEventListener('resize',resizeHandler);
+      resizeHandler=()=>{const r=target.getBoundingClientRect();spotlight.style.cssText=`top:${r.top-5}px;left:${r.left-5}px;width:${r.width+10}px;height:${r.height+10}px`;};
+      window.addEventListener('resize',resizeHandler);
     });
   }
 }

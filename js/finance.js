@@ -135,7 +135,7 @@ export function SavingsScreen() {
     goals.replaceChildren(...data.goals.map(g=>{
       const pct=Math.max(0,Math.min(100,g.saved/g.target*100));
       const contribution=input('number',{min:'0.01',step:'any',placeholder:'Add contribution','aria-label':`Contribution to ${g.name}`});
-      const contributionForm=h('form',{class:'row goal-contribution',onSubmit:e=>{e.preventDefault();const n=Number(contribution.value);if(!Number.isFinite(n)||n<=0)return showToast('Enter a positive contribution.',{tone:'error'});if(commitChange(()=>{g.saved+=n;},'Goal progress updated'))paintGoals();}});
+      const contributionForm=h('form',{class:'row goal-contribution',onSubmit:e=>{e.preventDefault();const n=Number(contribution.value);if(!Number.isFinite(n)||n<=0)return showToast('Enter a positive contribution.',{tone:'error'});commitChange(()=>{g.saved+=n;},'Goal progress updated');paintGoals();}});
       contributionForm.append(contribution,Button({label:'Add',variant:'tonal',type:'submit'}));
       const details=[g.targetDate?line('Target date',g.targetDate):null,g.note?h('p',{class:'goal-card__note'},g.note):null].filter(Boolean);
       return h('article',{class:'goal-card',style:`--goal-accent:${g.color||'#6750a4'}`},
@@ -145,7 +145,7 @@ export function SavingsScreen() {
         h('p',{class:'goal-card__target'},`of ${money(g.target)}`),
         h('div',{class:'progress'},h('span',{style:`width:${pct}%;background:var(--goal-accent)`})),
         ...details,contributionForm,
-        Button({label:'Delete goal',variant:'danger',onClick:async()=>{if(await confirmDialog({title:'Delete this goal?',body:'Your transactions will not be changed.',confirmLabel:'Delete',danger:true})&&commitChange(()=>{data.goals=data.goals.filter(x=>x.id!==g.id);},'Goal deleted'))paintGoals();}})
+        Button({label:'Delete goal',variant:'danger',onClick:async()=>{if(await confirmDialog({title:'Delete this goal?',body:'Your transactions will not be changed.',confirmLabel:'Delete',danger:true})){commitChange(()=>{data.goals=data.goals.filter(x=>x.id!==g.id);},'Goal deleted');paintGoals();}}})
       );
     }));
     if(!data.goals.length)goals.append(empty('Your next big thing starts with a small goal. Create one above.'));

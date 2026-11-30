@@ -67,6 +67,7 @@ function renderRoute() {
   shell.main.replaceChildren(element);
   shell.current = element;
   const isFirst = shell.currentId === null;
+  shell.nav.hidden = routeId === 'welcome';
   shell.currentId = routeId;
   shell.nav.setActive(routeId);
   renderHeader(routeId);
@@ -122,6 +123,12 @@ async function init() {
     startRouter({
       routes: [...ROUTES.map((route) => route.id), WELCOME_ROUTE],
       fallback: 'home',
+      guard: (id) => {
+        const onboarded = appStore.getState().preferences.onboarded === true;
+        if (!onboarded && id !== 'welcome') return 'welcome';
+        if (onboarded && id === 'welcome') return 'home';
+        return null;
+      },
       onRoute: renderRoute
     });
 

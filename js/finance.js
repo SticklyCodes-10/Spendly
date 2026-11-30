@@ -9,7 +9,7 @@ const CATEGORIES = ['Food','Transport','Housing','Bills','Shopping','Health','Ed
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
 const monthKey = (d=today()) => d.slice(0,7);
 const id = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-const blank = () => ({ transactions: [], budgets: [], goals: [], kids: [], baseCurrency: 'LKR', pocketEnabled: false });
+const blank = () => ({ transactions: [], budgets: [], goals: [], kids: [], baseCurrency: 'USD', pocketEnabled: false });
 function read() {
   try {
     const stored = JSON.parse(localStorage.getItem(KEY) || '{}');
@@ -21,7 +21,7 @@ function read() {
         ? result[key].filter((item) => item && typeof item === 'object' && !Array.isArray(item))
         : [];
     }
-    result.baseCurrency = CURRENCIES.includes(result.baseCurrency) ? result.baseCurrency : 'LKR';
+    result.baseCurrency = CURRENCIES.includes(result.baseCurrency) ? result.baseCurrency : 'USD';
     result.transactions = result.transactions.map((t, index) => ({
       ...t,
       id: t.id == null ? `legacy-${index}` : String(t.id),

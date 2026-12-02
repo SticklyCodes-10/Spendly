@@ -11,7 +11,7 @@ export function BottomNav({ routes }) {
   );
   const add = h('button', {
     type: 'button', class: 'nav-add', 'aria-label': 'Add income or expense',
-    'aria-controls': 'quick-add-sheet', 'aria-expanded': 'false',
+    'aria-expanded': 'false',
     onClick: () => {
       if (add.getAttribute('aria-expanded') === 'true') {
         document.querySelector('.transaction-sheet__close')?.click();
@@ -25,8 +25,7 @@ export function BottomNav({ routes }) {
   const nav = h('nav', { class: 'bottom-nav', 'aria-label': 'Main' },
     ...links.slice(0, 2), add, ...links.slice(2));
 
-  // The sheet is owned by the Home screen. Observe its real lifecycle so the
-  // button never gets stuck in its expanded state after Escape/backdrop/close.
+  // Observe the sheet's actual lifecycle so the button resets after every close path.
   const syncQuickAdd = () => {
     const opened = Boolean(document.querySelector('.transaction-scrim.is-open'));
     add.classList.toggle('is-open', opened);
@@ -35,7 +34,6 @@ export function BottomNav({ routes }) {
   };
   const observer = new MutationObserver(syncQuickAdd);
   observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
-  nav.destroy = () => observer.disconnect();
 
   nav.setActive = (id) => links.forEach((link) => {
     if (link.dataset.route === id) link.setAttribute('aria-current', 'page');
